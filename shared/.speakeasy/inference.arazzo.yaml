@@ -2,7 +2,7 @@ arazzo: 1.0.1
 info:
   title: Compose Universal Inference Workflow
   summary: Catalog-driven third-party workflow for every native Compose inference modality.
-  version: 0.8.9
+  version: 0.8.23
 sourceDescriptions:
   - name: inference
     url: ../specs/inference.openapi.yaml
@@ -15,13 +15,13 @@ workflows:
     inputs:
       type: object
       properties:
-        composeKey:
+        key:
           type: string
           examples: ["x-env: COMPOSE_TEST_COMPOSE_KEY"]
         userAddress:
           type: string
           examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
-        chainId:
+        network:
           type: integer
           examples: [43113]
         model:
@@ -56,13 +56,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -78,13 +78,13 @@ workflows:
     inputs:
       type: object
       properties:
-        composeKey:
+        key:
           type: string
           examples: ["x-env: COMPOSE_TEST_COMPOSE_KEY"]
         userAddress:
           type: string
           examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
-        chainId:
+        network:
           type: integer
           examples: [43113]
     steps:
@@ -93,13 +93,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -113,13 +113,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -133,13 +133,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -153,13 +153,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -176,13 +176,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -197,13 +197,13 @@ workflows:
         parameters:
           - name: Authorization
             in: header
-            value: "Bearer $inputs.composeKey"
+            value: "Bearer $inputs.key"
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:

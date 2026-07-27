@@ -1,7 +1,7 @@
 arazzo: 1.0.1
 info:
   title: Compose A2A — Agent-to-Agent x402 Payment & Stream
-  version: 0.8.9
+  version: 0.8.23
   summary: |
     Complete recipe for calling any Compose agent from another agent, a shell
     script, or any HTTP client using x402 v2 payments. Covers all three EVM
@@ -34,8 +34,8 @@ x-speakeasy-test-server:
 workflows:
   - workflowId: a2a_agent_x402_batch_settlement
     summary: |
-      The production path for Compose agents. The DEPLOYER_KEY has a
-      pre-funded batch-settlement channel on Avalanche Fuji (chainId 43113).
+      The production path for Compose agents. The FACILITATOR_KEY has a
+      pre-funded batch-settlement channel on Arc Testnet (network eip155:5042002).
       Each request signs an off-chain cumulative voucher; the server verifies
       instantly and claims in batches. No per-request onchain tx needed.
 
@@ -52,7 +52,7 @@ workflows:
       The PAYMENT-SIGNATURE header is base64url-encoded (not base64).
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, message, privateKey, rpcUrl]
+      required: [agentWallet, userAddress, network, message, privateKey, rpcUrl]
       properties:
         agentWallet:
           type: string
@@ -62,10 +62,10 @@ workflows:
           type: string
           description: The caller's EVM wallet address.
           examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
-        chainId:
-          type: integer
-          description: CAIP-2 chain id (43113 = Avalanche Fuji).
-          examples: [43113]
+        network:
+          type: string
+          description: CAIP-2 chain id (eip155:5042002 = Arc Testnet).
+          examples: [eip155:5042002]
         message:
           type: string
           description: The prompt to send to the agent.
@@ -81,7 +81,7 @@ workflows:
         rpcUrl:
           type: string
           description: RPC endpoint for the chain (needed for channel recovery).
-          examples: ["https://avax-fuji.g.alchemy.com/v2/YOUR_KEY"]
+          examples: ["https://arc-testnet.g.alchemy.com/v2/YOUR_KEY"]
 
     steps:
       - stepId: discover
@@ -91,7 +91,7 @@ workflows:
 
           Request:
             POST /agent/{agentWallet}/stream
-            Headers: Content-Type, x-session-user-address, x-chain-id
+            Headers: Content-Type, x-session-user-address, x-network-id
             Body: { message, threadId }
 
           Response: 402 with JSON body containing:
@@ -106,9 +106,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -165,9 +165,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
           - name: PAYMENT-SIGNATURE
             in: header
             value: "$inputs.paymentSignature"
@@ -179,7 +179,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
         outputs:
-          composeRunId: $response.header.x-run-id
+          runId: $response.header.x-run-id
 
       - stepId: feedback
         summary: |
@@ -189,9 +189,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -202,8 +202,8 @@ workflows:
             category: integration
             message: "Worked first try."
             context:
-              composeRunId: $steps.paid_stream.outputs.composeRunId
-              chainId: "$inputs.chainId"
+              runId: $steps.paid_stream.outputs.runId
+              network: "$inputs.network"
               agentWallet: "$inputs.agentWallet"
               endpoint:
                 method: POST
@@ -225,7 +225,7 @@ workflows:
       Use ExactEvmScheme instead of BatchSettlementEvmScheme.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, message, privateKey]
+      required: [agentWallet, userAddress, network, message, privateKey]
       properties:
         agentWallet:
           type: string
@@ -233,9 +233,9 @@ workflows:
         userAddress:
           type: string
           examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
-        chainId:
-          type: integer
-          examples: [43113]
+        network:
+          type: string
+          examples: [eip155:5042002]
         message:
           type: string
           examples: ["What can you do?"]
@@ -255,9 +255,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -285,9 +285,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
           - name: PAYMENT-SIGNATURE
             in: header
             value: "$inputs.paymentSignature"
@@ -299,7 +299,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
         outputs:
-          composeRunId: $response.header.x-run-id
+          runId: $response.header.x-run-id
 
   - workflowId: a2a_agent_x402_upto
     summary: |
@@ -311,15 +311,15 @@ workflows:
       than or equal to the signed maximum.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, message, privateKey]
+      required: [agentWallet, userAddress, network, message, privateKey]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
-          type: integer
-          examples: [43113]
+        network:
+          type: string
+          examples: [eip155:5042002]
         message:
           type: string
         threadId:
@@ -336,9 +336,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -366,9 +366,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
           - name: PAYMENT-SIGNATURE
             in: header
             value: "$inputs.paymentSignature"
@@ -380,4 +380,4 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
         outputs:
-          composeRunId: $response.header.x-run-id
+          runId: $response.header.x-run-id

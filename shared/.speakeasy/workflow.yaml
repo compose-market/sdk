@@ -1,6 +1,16 @@
 workflowVersion: 1.0.0
 speakeasyVersion: latest
 sources:
+    blockchain:
+        inputs:
+            - location: ./specs/blockchain.openapi.yaml
+        registry:
+            location: registry.speakeasyapi.dev/compose-market/compose-market/blockchain
+    channels:
+        inputs:
+            - location: ./specs/channels.openapi.yaml
+        registry:
+            location: registry.speakeasyapi.dev/compose-market/compose-market/channels
     inference:
         inputs:
             - location: ./specs/inference.openapi.yaml
@@ -21,16 +31,21 @@ sources:
             - location: ./specs/x402.openapi.yaml
         registry:
             location: registry.speakeasyapi.dev/compose-market/compose-market/x-402
-    channels:
-        inputs:
-            - location: ./specs/channels.openapi.yaml
-        registry:
-            location: registry.speakeasyapi.dev/compose-market/compose-market/channels
 targets:
+    channels:
+        target: typescript
+        source: channels
+        output: ../typescript/generated/channels
+        codeSamples:
+            registry:
+                location: registry.speakeasyapi.dev/compose-market/compose-market/channels-typescript-code-samples
+            labelOverride:
+                fixedValue: Typescript (SDK)
+            blocking: false
     inference:
         target: typescript
         source: inference
-        output: ./generated/inference
+        output: ../typescript/generated/inference
         codeSamples:
             registry:
                 location: registry.speakeasyapi.dev/compose-market/compose-market/inference-typescript-code-samples
@@ -40,7 +55,7 @@ targets:
     manowar:
         target: typescript
         source: manowar
-        output: ./generated/manowar
+        output: ../typescript/generated/manowar
         codeSamples:
             registry:
                 location: registry.speakeasyapi.dev/compose-market/compose-market/manowar-typescript-code-samples
@@ -50,7 +65,7 @@ targets:
     memory:
         target: typescript
         source: memory
-        output: ./generated/memory
+        output: ../typescript/generated/memory
         codeSamples:
             registry:
                 location: registry.speakeasyapi.dev/compose-market/compose-market/memory-typescript-code-samples
@@ -60,20 +75,10 @@ targets:
     x402:
         target: typescript
         source: x402
-        output: ./generated/x402
+        output: ../typescript/generated/x402
         codeSamples:
             registry:
                 location: registry.speakeasyapi.dev/compose-market/compose-market/x-402-typescript-code-samples
-            labelOverride:
-                fixedValue: Typescript (SDK)
-            blocking: false
-    channels:
-        target: typescript
-        source: channels
-        output: ./generated/channels
-        codeSamples:
-            registry:
-                location: registry.speakeasyapi.dev/compose-market/compose-market/channels-typescript-code-samples
             labelOverride:
                 fixedValue: Typescript (SDK)
             blocking: false

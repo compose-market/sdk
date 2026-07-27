@@ -19,6 +19,7 @@ generation:
     oAuth2ClientCredentialsEnabled: false
     oAuth2PasswordEnabled: false
     hoistGlobalSecurity: true
+  inferSSEOverload: true
   sdkHooksConfigAccess: true
   schemas:
     allOfMergeStrategy: shallowMerge
@@ -32,7 +33,7 @@ generation:
     skipResponseBodyAssertions: false
   telemetryEnabled: false
 typescript:
-  version: 0.8.9
+  version: 0.8.23
   acceptHeaderEnum: false
   additionalDependencies:
     dependencies: {}
@@ -43,10 +44,10 @@ typescript:
   alwaysIncludeInboundAndOutbound: false
   apiPromiseHelpers: false
   author: Compose.Market
-  baseErrorName: ComposeMarketError
+  baseErrorName: Error
   clientServerStatusCodesAsErrors: true
   constFieldsAlwaysOptional: false
-  defaultErrorName: ComposeMarketDefaultError
+  defaultErrorName: DefaultError
   enableCustomCodeRegions: false
   enableMCPServer: false
   enableReactQuery: false

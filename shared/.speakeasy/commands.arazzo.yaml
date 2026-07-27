@@ -1,7 +1,7 @@
 arazzo: 1.0.1
 info:
   title: Compose Slash Commands — Agent Stream Commands
-  version: 0.8.9
+  version: 0.8.23
   summary: |
     Slash commands are productized user/agent actions sent as the message
     field in the agent stream request. They are parsed by the runtime and
@@ -36,7 +36,7 @@ workflows:
       The plan is persisted in the actions database and tracked across turns.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, planPrompt]
+      required: [agentWallet, userAddress, network, planPrompt]
       properties:
         agentWallet:
           type: string
@@ -44,7 +44,7 @@ workflows:
         userAddress:
           type: string
           examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
-        chainId:
+        network:
           type: integer
           examples: [43113]
         planPrompt:
@@ -69,9 +69,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -95,9 +95,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -113,13 +113,13 @@ workflows:
       agent's output is observed and the goal verification status is updated.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, goalObjective]
+      required: [agentWallet, userAddress, network, goalObjective]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         goalObjective:
@@ -144,9 +144,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -167,9 +167,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -189,9 +189,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -205,13 +205,13 @@ workflows:
       Switch between solo and swarm execution modes.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, mode]
+      required: [agentWallet, userAddress, network, mode]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         mode:
@@ -230,9 +230,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -246,13 +246,13 @@ workflows:
       Force sandboxed/isolation execution mode for unsafe operations.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, value]
+      required: [agentWallet, userAddress, network, value]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         value:
@@ -270,9 +270,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -286,13 +286,13 @@ workflows:
       Force proof-of-execution mode for auditable verifiable trails.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId, value]
+      required: [agentWallet, userAddress, network, value]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         value:
@@ -310,9 +310,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -326,13 +326,13 @@ workflows:
       List past conversation threads for an agent:user pair.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId]
+      required: [agentWallet, userAddress, network]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         threadId:
@@ -347,9 +347,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -363,13 +363,13 @@ workflows:
       List past generated media (images, audio, video) for an agent:user pair.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId]
+      required: [agentWallet, userAddress, network]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         threadId:
@@ -384,9 +384,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:
@@ -400,13 +400,13 @@ workflows:
       List the latest x402 payment receipts for the current session.
     inputs:
       type: object
-      required: [agentWallet, userAddress, chainId]
+      required: [agentWallet, userAddress, network]
       properties:
         agentWallet:
           type: string
         userAddress:
           type: string
-        chainId:
+        network:
           type: integer
           examples: [43113]
         threadId:
@@ -421,9 +421,9 @@ workflows:
           - name: x-session-user-address
             in: header
             value: "$inputs.userAddress"
-          - name: x-chain-id
+          - name: x-network-id
             in: header
-            value: "$inputs.chainId"
+            value: "$inputs.network"
         requestBody:
           contentType: application/json
           payload:

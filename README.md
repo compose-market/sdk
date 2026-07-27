@@ -63,7 +63,7 @@ Inference defaults to `paymentMode: "auto"`:
 
 1. If a Compose Key is present, the SDK sends it first for the lowest-latency session path.
 2. If no Compose Key is present, or an existing key is rejected and an x402 signer is configured, the SDK requests the raw x402 challenge and retries once with `PAYMENT-SIGNATURE`.
-3. `paymentMode: "composeKey"` disables x402 fallback.
+3. `paymentMode: "key"` disables x402 fallback.
 4. `paymentMode: "x402"` suppresses Compose Key auth and uses the raw x402 path.
 
 The configured `x402Signer` receives the decoded `PaymentRequired` challenge, request method/path/body, wallet context, chain id, and max amount. It returns either a base64-url `PAYMENT-SIGNATURE` string or a signed x402 `PaymentPayload` object; the SDK encodes objects for the header and retries the request once.
@@ -146,7 +146,7 @@ Feedback is a side channel. It records reports against stable IDs without blocki
 - `sdk.feedback.summary({ type, id })` — reputation summary with rating distribution and verification counts.
 - `sdk.feedback.list({ type, id })` — recent public feedback records.
 
-When a Compose Key is present, feedback is submitted as `compose_key` verified. Without a key, the SDK forwards attached wallet headers when available; otherwise feedback is anonymous. Feedback context can carry `requestId`, `paymentIntentId`, `composeRunId`, `modelId`, `provider`, receipt tx hash, and SDK version. Prompts and responses are never required.
+When a Compose Key is present, feedback is submitted as `compose_key` verified. Without a key, the SDK forwards attached wallet headers when available; otherwise feedback is anonymous. Feedback context can carry `requestId`, `paymentIntentId`, `runId`, `modelId`, `provider`, receipt tx hash, and SDK version. Prompts and responses are never required.
 
 ### Public Directory
 
@@ -166,7 +166,7 @@ When a Compose Key is present, feedback is submitted as `compose_key` verified. 
 
 - `sdk.local.link.create({ userAddress?, chainId?, agentWallet?, agentCardCid?, deviceId? })` — create a Manowar local-link token for web-to-local handoff.
 - `sdk.local.link.redeem({ token, deviceId, connectedUserAddress? })` — redeem a local-link token and receive the API-provided local context.
-- `sdk.local.deployments.register({ agentWallet, composeKeyId, agentCardCid, localVersion, deployedAt, ... })` — register a local deployment against the active Compose Key.
+- `sdk.local.deployments.register({ agentWallet, keyId, agentCardCid, localVersion, deployedAt, ... })` — register a local deployment against the active Compose Key.
 - `sdk.local.network.upsert({ peers, ... })` / `.peers({ ... })` — update and read local peer summaries.
 - `sdk.local.synapse.session({ agentWallet, deviceId, sessionKeyAddress, sessionKeyExpiresAt, depositAmount? })` — provision a Synapse session-key control-plane session.
 - `sdk.local.filecoin.session({ agentWallet, deviceId, sessionKeyAddress, sessionKeyExpiresAt, fileSizeBytes, copies? })` — provision Filecoin Pin storage context for local learning data.
@@ -227,9 +227,10 @@ try {
 
 The SDK surfaces every SSE event the Compose gateway emits:
 
-- Standard OpenAI chunks (`chat.completion.chunk`, `response.output_text.delta`, `response.completed`).
-- **Reasoning deltas** — `reasoning_content` in chat chunks, `response.reasoning.delta` in responses streams.
-- **Tool-call deltas** — assembled across chunks into a typed `ChatCompletionMessageToolCall[]`.
+- Standard OpenAI chunks (`chat.completion.chunk`) and semantic Responses lifecycles (`response.output_item.added`, `response.output_text.delta`, `response.output_item.done`, `response.completed`).
+- **Reasoning summaries** — `reasoning_content` in chat chunks and `response.reasoning_summary_text.delta` in Responses streams.
+- **Parallel function calls** — `response.function_call_arguments.delta` frames are correlated by output-item ID and exposed with the distinct continuation `call_id`; interleaved calls remain separate in `createRunProjection().toolCalls`.
+- **Terminal Responses object** — the stream result keeps the complete ordered `response.completed.response.output`, including reasoning and every function-call item required for stateless continuation.
 - **`receipt`** — terminal settlement receipt with tx hash, line items, platform fee.
 - **`compose.error`** — structured stream errors when the upstream fails mid-flight.
 - **`compose.video.status`** — video job progress updates on `videos.stream(id)`.

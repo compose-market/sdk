@@ -1,66 +1,90 @@
-speakeasyVersion: 1.778.0
+speakeasyVersion: 1.791.0
 sources:
+    channels:
+        sourceNamespace: channels
+        sourceRevisionDigest: sha256:7435c6cb0f0b5648033f0730740ae2caab3bd76799086cc4aa1f52efaaf61013
+        sourceBlobDigest: sha256:916e8565f09ee2cb33afba05e7b1cd88da1e0cd7f2876128c4a549236a4cb8c9
+        tags:
+            - latest
+            - 0.8.19
     inference:
         sourceNamespace: inference
-        sourceRevisionDigest: sha256:6fdbe00e139401a54837ac81011328adefe9bf2d5741e9b8eb2e2459eb76bf17
-        sourceBlobDigest: sha256:ef346503165dceac0c5aa0fa036539c5e77dd0dd3718f781748fd7f70316bc73
+        sourceRevisionDigest: sha256:ebf24f3d0365e754f4600dab24028bd06f6d0f5b5d704b638d5b4ac87e030ae5
+        sourceBlobDigest: sha256:59fe559c9eb0579125f58f453ff6e5611b477834da948320ee7525fe7f344ea7
         tags:
             - latest
-            - 0.7.11
+            - 0.8.19
     manowar:
         sourceNamespace: manowar
-        sourceRevisionDigest: sha256:cee24c351a6d145ac3a791fe6199b2d5fe4e790a044b053ecd072d55e5871a47
-        sourceBlobDigest: sha256:03b29867adf95e3518f1c2a06e957fb163eed679dc1f69a43e149f9fe4666cb3
+        sourceRevisionDigest: sha256:52938daa621f941913495cd4ca837965e49d7ffe4901904cbff0d4353a307e24
+        sourceBlobDigest: sha256:805ec8c14be8afbb58f8daccd691200679ccf0eaecd4c98cca3c742fcc341451
         tags:
             - latest
-            - 0.6.92
+            - 0.8.19
     memory:
         sourceNamespace: memory
-        sourceRevisionDigest: sha256:da40b98704d12bccfbd4b6fbe5d7c8d1c155adc0d6b55e4d3151b452ec1fe560
-        sourceBlobDigest: sha256:fe369845b3e4f321c5f016727b9879eab796d8281002f33664c1a0d0f1857551
+        sourceRevisionDigest: sha256:c73f67a0386e2342b8602f63e2b70fd342ab7e33b1582862eea1a28ed1a28d42
+        sourceBlobDigest: sha256:f0ac986d1d60a5a220aaad61fc30306d2ca7ba0d81fb849515da5f5631bb432c
         tags:
             - latest
-            - 0.6.91
+            - 0.8.19
     x402:
         sourceNamespace: x-402
-        sourceRevisionDigest: sha256:fe30efb274d0d18c7ecf5ad789bd70618bb4fd9949e3d6d7fb861dceaeaad496
-        sourceBlobDigest: sha256:e30844c044d9bb86aa36ee205067109252b9d0d423e36f9f778001ac78aca5a0
+        sourceRevisionDigest: sha256:00280ae49309c407b36fd2d9ba1183a9837013caadbc36e4894e3c0520a0a9df
+        sourceBlobDigest: sha256:3251cf368555cb5a1666dff42b7a060f7d3eaabba6ebc8ff362019db737a975e
         tags:
             - latest
-            - 0.6.93
+            - 0.8.19
 targets:
+    channels:
+        source: channels
+        sourceNamespace: channels
+        sourceRevisionDigest: sha256:7435c6cb0f0b5648033f0730740ae2caab3bd76799086cc4aa1f52efaaf61013
+        sourceBlobDigest: sha256:916e8565f09ee2cb33afba05e7b1cd88da1e0cd7f2876128c4a549236a4cb8c9
+        codeSamplesNamespace: channels-typescript-code-samples
+        codeSamplesRevisionDigest: sha256:fec5472155c671c369fbcf8a0175744cb46a4d6a97972c334e23c54d0cf8d3f4
     inference:
         source: inference
         sourceNamespace: inference
-        sourceRevisionDigest: sha256:6fdbe00e139401a54837ac81011328adefe9bf2d5741e9b8eb2e2459eb76bf17
-        sourceBlobDigest: sha256:ef346503165dceac0c5aa0fa036539c5e77dd0dd3718f781748fd7f70316bc73
+        sourceRevisionDigest: sha256:ebf24f3d0365e754f4600dab24028bd06f6d0f5b5d704b638d5b4ac87e030ae5
+        sourceBlobDigest: sha256:59fe559c9eb0579125f58f453ff6e5611b477834da948320ee7525fe7f344ea7
         codeSamplesNamespace: inference-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:98de3b18a40e3d9c7161833f5c39154ad42680f0a4bd149aeec9096fb35424f9
+        codeSamplesRevisionDigest: sha256:04150d3d2efe0c090d2aabd7f9121e032975d6f8c0f2c67d2d5b718d98de0ee7
     manowar:
         source: manowar
         sourceNamespace: manowar
-        sourceRevisionDigest: sha256:cee24c351a6d145ac3a791fe6199b2d5fe4e790a044b053ecd072d55e5871a47
-        sourceBlobDigest: sha256:03b29867adf95e3518f1c2a06e957fb163eed679dc1f69a43e149f9fe4666cb3
+        sourceRevisionDigest: sha256:52938daa621f941913495cd4ca837965e49d7ffe4901904cbff0d4353a307e24
+        sourceBlobDigest: sha256:805ec8c14be8afbb58f8daccd691200679ccf0eaecd4c98cca3c742fcc341451
         codeSamplesNamespace: manowar-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:97795f789b5e577f2d03631d100a4e77dfd3960074344ae7432ca5bec81755aa
+        codeSamplesRevisionDigest: sha256:0962480611362b73ee2d2460dc6495654135a08a2643eb21c2cadaf842044f5b
     memory:
         source: memory
         sourceNamespace: memory
-        sourceRevisionDigest: sha256:da40b98704d12bccfbd4b6fbe5d7c8d1c155adc0d6b55e4d3151b452ec1fe560
-        sourceBlobDigest: sha256:fe369845b3e4f321c5f016727b9879eab796d8281002f33664c1a0d0f1857551
+        sourceRevisionDigest: sha256:c73f67a0386e2342b8602f63e2b70fd342ab7e33b1582862eea1a28ed1a28d42
+        sourceBlobDigest: sha256:f0ac986d1d60a5a220aaad61fc30306d2ca7ba0d81fb849515da5f5631bb432c
         codeSamplesNamespace: memory-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:ead3d5e841ab9879adca8ee9060ea9f73d4822dacbdbe7cd4c1017f268304973
+        codeSamplesRevisionDigest: sha256:7ffa6559b51f536e113ea1a5f65e7d672ba41cc5775c59814a78e0f76ace73a1
     x402:
         source: x402
         sourceNamespace: x-402
-        sourceRevisionDigest: sha256:fe30efb274d0d18c7ecf5ad789bd70618bb4fd9949e3d6d7fb861dceaeaad496
-        sourceBlobDigest: sha256:e30844c044d9bb86aa36ee205067109252b9d0d423e36f9f778001ac78aca5a0
+        sourceRevisionDigest: sha256:00280ae49309c407b36fd2d9ba1183a9837013caadbc36e4894e3c0520a0a9df
+        sourceBlobDigest: sha256:3251cf368555cb5a1666dff42b7a060f7d3eaabba6ebc8ff362019db737a975e
         codeSamplesNamespace: x-402-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:d1e62de64e8f3af8a2a5b3e354f373362ef9e3998531f7f195d5aa7e76052271
+        codeSamplesRevisionDigest: sha256:79d4ce0b2776ed2725c4bd1192acc2ee21cdd5d114815dc2b97c10bef56f6eaa
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: latest
     sources:
+        blockchain:
+            inputs:
+                - location: ./specs/blockchain.openapi.yaml
+            registry:
+                location: registry.speakeasyapi.dev/compose-market/compose-market/blockchain
+        channels:
+            inputs:
+                - location: ./specs/channels.openapi.yaml
+            registry:
+                location: registry.speakeasyapi.dev/compose-market/compose-market/channels
         inference:
             inputs:
                 - location: ./specs/inference.openapi.yaml
@@ -82,10 +106,20 @@ workflow:
             registry:
                 location: registry.speakeasyapi.dev/compose-market/compose-market/x-402
     targets:
+        channels:
+            target: typescript
+            source: channels
+            output: ../typescript/generated/channels
+            codeSamples:
+                registry:
+                    location: registry.speakeasyapi.dev/compose-market/compose-market/channels-typescript-code-samples
+                labelOverride:
+                    fixedValue: Typescript (SDK)
+                blocking: false
         inference:
             target: typescript
             source: inference
-            output: ./generated/inference
+            output: ../typescript/generated/inference
             codeSamples:
                 registry:
                     location: registry.speakeasyapi.dev/compose-market/compose-market/inference-typescript-code-samples
@@ -95,7 +129,7 @@ workflow:
         manowar:
             target: typescript
             source: manowar
-            output: ./generated/manowar
+            output: ../typescript/generated/manowar
             codeSamples:
                 registry:
                     location: registry.speakeasyapi.dev/compose-market/compose-market/manowar-typescript-code-samples
@@ -105,7 +139,7 @@ workflow:
         memory:
             target: typescript
             source: memory
-            output: ./generated/memory
+            output: ../typescript/generated/memory
             codeSamples:
                 registry:
                     location: registry.speakeasyapi.dev/compose-market/compose-market/memory-typescript-code-samples
@@ -115,7 +149,7 @@ workflow:
         x402:
             target: typescript
             source: x402
-            output: ./generated/x402
+            output: ../typescript/generated/x402
             codeSamples:
                 registry:
                     location: registry.speakeasyapi.dev/compose-market/compose-market/x-402-typescript-code-samples
