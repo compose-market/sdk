@@ -8,7 +8,7 @@ export type PrepareSecurity = {
 };
 export type PrepareRequest = {
     xSessionUserAddress?: string | undefined;
-    xChainId?: number | undefined;
+    xNetworkId?: string | undefined;
     xX402MaxAmountWei?: string | undefined;
     body: models.PaymentPrepareRequest;
 };
@@ -31,7 +31,7 @@ export declare function prepareSecurityToJSON(prepareSecurity: PrepareSecurity):
 /** @internal */
 export type PrepareRequest$Outbound = {
     "x-session-user-address"?: string | undefined;
-    "x-chain-id"?: number | undefined;
+    "x-network-id"?: string | undefined;
     "x-x402-max-amount-wei"?: string | undefined;
     body: models.PaymentPrepareRequest$Outbound;
 };

@@ -10,7 +10,7 @@ export class APIPromise {
         this.#unwrapped = p instanceof Promise ? null : Promise.resolve(p[0]);
     }
     #getUnwrapped() {
-        return (this.#unwrapped ??= this.#promise.then(([value]) => value));
+        return (this.#unwrapped ?? (this.#unwrapped = this.#promise.then(([value]) => value)));
     }
     then(onfulfilled, onrejected) {
         return this.#promise.then(onfulfilled ? ([value]) => onfulfilled(value) : void 0, onrejected);

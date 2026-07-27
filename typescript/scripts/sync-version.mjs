@@ -30,7 +30,7 @@ if (typeof version !== "string" || version.length === 0) {
 }
 
 const generatedTargets = ["manowar", "inference", "memory", "x402", "channels"];
-const rustCrates = ["core", "inference", "x402", "memory", "manowar", "channels", "tools", "sdk"];
+const rustCrates = ["blockchain", "core", "inference", "x402", "memory", "manowar", "channels", "tools", "sdk"];
 
 function readUtf8(path) {
     return readFileSync(path, "utf-8");
@@ -140,7 +140,7 @@ track(join(typescriptDir, "package-lock.json"), updateJson(join(typescriptDir, "
     }
 }));
 
-for (const spec of ["manowar.openapi.yaml", "inference.openapi.yaml", "memory.openapi.yaml", "x402.openapi.yaml", "channels.openapi.yaml"]) {
+for (const spec of ["blockchain.openapi.yaml", "manowar.openapi.yaml", "inference.openapi.yaml", "memory.openapi.yaml", "x402.openapi.yaml", "channels.openapi.yaml"]) {
     const path = join(specDir, spec);
     track(path, updateInfoVersion(path));
 }
@@ -161,7 +161,7 @@ track(join(rustDir, "Cargo.toml"), updateRustWorkspaceVersion(join(rustDir, "Car
 for (const crate of rustCrates) {
     track(join(rustDir, crate, "Cargo.toml"), updateRustCrateManifest(join(rustDir, crate, "Cargo.toml")));
 }
-for (const spec of ["manowar", "inference", "memory", "x402", "channels"]) {
+for (const spec of ["blockchain", "manowar", "inference", "memory", "x402", "channels"]) {
     track(join(rustDir, spec, "spec.yaml"), updateInfoVersion(join(rustDir, spec, "spec.yaml")));
 }
 

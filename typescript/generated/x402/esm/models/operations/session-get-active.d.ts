@@ -1,12 +1,12 @@
 import * as z from "zod/v4-mini";
 export type SessionGetActiveRequest = {
     xSessionUserAddress: string;
-    xChainId: number;
+    xNetworkId: string;
 };
 /** @internal */
 export type SessionGetActiveRequest$Outbound = {
     "x-session-user-address": string;
-    "x-chain-id": number;
+    "x-network-id": string;
 };
 /** @internal */
 export declare const SessionGetActiveRequest$outboundSchema: z.ZodMiniType<SessionGetActiveRequest$Outbound, SessionGetActiveRequest>;

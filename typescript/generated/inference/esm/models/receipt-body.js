@@ -5,12 +5,12 @@ import * as z from "zod/v4-mini";
 import { remap as remap$ } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
 import * as types from "../types/primitives.js";
-import { ReceiptLineItem$inboundSchema, } from "./receipt-line-item.js";
+import { LineItem$inboundSchema } from "./line-item.js";
 /** @internal */
 export const ReceiptBody$inboundSchema = z
     .pipe(z.catchall(z.object({
     subject: types.optional(types.string()),
-    line_items: types.optional(z.array(ReceiptLineItem$inboundSchema)),
+    line_items: types.optional(z.array(LineItem$inboundSchema)),
     provider_amount_wei: types.optional(types.string()),
     platform_fee_wei: types.optional(types.string()),
     final_amount_wei: types.optional(types.string()),

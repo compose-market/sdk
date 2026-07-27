@@ -15,6 +15,7 @@ export type AgentStreamRequest = {
   runId?: string | undefined;
   workflowWallet?: string | undefined;
   userAddress?: string | undefined;
+  attachment?: AttachmentInput | undefined;
   attachments?: Array<AttachmentInput> | undefined;
   sessionGrants?: Array<string> | undefined;
   cloudPermissions?: Array<string> | undefined;
@@ -29,6 +30,7 @@ export type AgentStreamRequest$Outbound = {
   runId?: string | undefined;
   workflowWallet?: string | undefined;
   userAddress?: string | undefined;
+  attachment?: AttachmentInput$Outbound | undefined;
   attachments?: Array<AttachmentInput$Outbound> | undefined;
   sessionGrants?: Array<string> | undefined;
   cloudPermissions?: Array<string> | undefined;
@@ -47,6 +49,7 @@ export const AgentStreamRequest$outboundSchema: z.ZodMiniType<
     runId: z.optional(z.string()),
     workflowWallet: z.optional(z.string()),
     userAddress: z.optional(z.string()),
+    attachment: z.optional(AttachmentInput$outboundSchema),
     attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
     sessionGrants: z.optional(z.array(z.string())),
     cloudPermissions: z.optional(z.array(z.string())),

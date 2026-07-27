@@ -20,7 +20,7 @@ export type KeyCreateResponse = {
     budgetRemaining: string;
     createdAt: number;
     expiresAt: number;
-    chainId: number;
+    network: string;
     name?: string | undefined;
 };
 /** @internal */

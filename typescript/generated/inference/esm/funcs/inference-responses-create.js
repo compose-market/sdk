@@ -26,11 +26,11 @@ async function $do(client, security, request, options) {
     const headers = new Headers(compactMap({
         "Content-Type": "application/json",
         Accept: request?.body?.stream ? "text/event-stream" : "application/json",
-        "x-chain-id": encodeSimple("x-chain-id", payload["x-chain-id"], {
+        "x-idempotency-key": encodeSimple("x-idempotency-key", payload["x-idempotency-key"], { explode: false, charEncoding: "none" }),
+        "x-network-id": encodeSimple("x-network-id", payload["x-network-id"], {
             explode: false,
             charEncoding: "none",
         }),
-        "x-idempotency-key": encodeSimple("x-idempotency-key", payload["x-idempotency-key"], { explode: false, charEncoding: "none" }),
         "x-session-user-address": encodeSimple("x-session-user-address", payload["x-session-user-address"], { explode: false, charEncoding: "none" }),
         "x-x402-max-amount-wei": encodeSimple("x-x402-max-amount-wei", payload["x-x402-max-amount-wei"], { explode: false, charEncoding: "none" }),
     }));

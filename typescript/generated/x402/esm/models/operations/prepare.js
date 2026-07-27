@@ -21,13 +21,13 @@ export function prepareSecurityToJSON(prepareSecurity) {
 /** @internal */
 export const PrepareRequest$outboundSchema = z.pipe(z.object({
     xSessionUserAddress: z.optional(z.string()),
-    xChainId: z.optional(z.int()),
+    xNetworkId: z.optional(z.string()),
     xX402MaxAmountWei: z.optional(z.string()),
     body: models.PaymentPrepareRequest$outboundSchema,
 }), z.transform((v) => {
     return remap$(v, {
         xSessionUserAddress: "x-session-user-address",
-        xChainId: "x-chain-id",
+        xNetworkId: "x-network-id",
         xX402MaxAmountWei: "x-x402-max-amount-wei",
     });
 }));

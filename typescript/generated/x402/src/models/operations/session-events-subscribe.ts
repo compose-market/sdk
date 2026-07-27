@@ -6,13 +6,13 @@ import * as z from "zod/v4-mini";
 
 export type SessionEventsSubscribeRequest = {
   userAddress: string;
-  chainId: number;
+  network: string;
 };
 
 /** @internal */
 export type SessionEventsSubscribeRequest$Outbound = {
   userAddress: string;
-  chainId: number;
+  network: string;
 };
 
 /** @internal */
@@ -21,7 +21,7 @@ export const SessionEventsSubscribeRequest$outboundSchema: z.ZodMiniType<
   SessionEventsSubscribeRequest
 > = z.object({
   userAddress: z.string(),
-  chainId: z.int(),
+  network: z.string(),
 });
 
 export function sessionEventsSubscribeRequestToJSON(

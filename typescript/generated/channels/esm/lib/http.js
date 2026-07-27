@@ -14,11 +14,11 @@ const DEFAULT_FETCHER = (input, init) => {
     }
 };
 export class HTTPClient {
-    options;
     fetcher;
     requestHooks = [];
     requestErrorHooks = [];
     responseHooks = [];
+    options;
     constructor(options = {}) {
         this.options = options;
         this.fetcher = options.fetcher || DEFAULT_FETCHER;

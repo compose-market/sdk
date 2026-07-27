@@ -9,19 +9,19 @@ import { Workspace } from "./workspace.js";
 export class SDK extends ClientSDK {
     _agents;
     get agents() {
-        return (this._agents ??= new Agents(this._options));
+        return (this._agents ?? (this._agents = new Agents(this._options)));
     }
     _workflows;
     get workflows() {
-        return (this._workflows ??= new Workflows(this._options));
+        return (this._workflows ?? (this._workflows = new Workflows(this._options)));
     }
     _workspace;
     get workspace() {
-        return (this._workspace ??= new Workspace(this._options));
+        return (this._workspace ?? (this._workspace = new Workspace(this._options)));
     }
     _connectors;
     get connectors() {
-        return (this._connectors ??= new Connectors(this._options));
+        return (this._connectors ?? (this._connectors = new Connectors(this._options)));
     }
 }
 //# sourceMappingURL=sdk.js.map

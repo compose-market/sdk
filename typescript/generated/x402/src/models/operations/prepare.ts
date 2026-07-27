@@ -16,7 +16,7 @@ export type PrepareSecurity = {
 
 export type PrepareRequest = {
   xSessionUserAddress?: string | undefined;
-  xChainId?: number | undefined;
+  xNetworkId?: string | undefined;
   xX402MaxAmountWei?: string | undefined;
   body: models.PaymentPrepareRequest;
 };
@@ -58,7 +58,7 @@ export function prepareSecurityToJSON(
 /** @internal */
 export type PrepareRequest$Outbound = {
   "x-session-user-address"?: string | undefined;
-  "x-chain-id"?: number | undefined;
+  "x-network-id"?: string | undefined;
   "x-x402-max-amount-wei"?: string | undefined;
   body: models.PaymentPrepareRequest$Outbound;
 };
@@ -70,14 +70,14 @@ export const PrepareRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     xSessionUserAddress: z.optional(z.string()),
-    xChainId: z.optional(z.int()),
+    xNetworkId: z.optional(z.string()),
     xX402MaxAmountWei: z.optional(z.string()),
     body: models.PaymentPrepareRequest$outboundSchema,
   }),
   z.transform((v) => {
     return remap$(v, {
       xSessionUserAddress: "x-session-user-address",
-      xChainId: "x-chain-id",
+      xNetworkId: "x-network-id",
       xX402MaxAmountWei: "x-x402-max-amount-wei",
     });
   }),

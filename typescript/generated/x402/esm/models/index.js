@@ -3,8 +3,8 @@
  */
 export * from "./active-session-metadata.js";
 export * from "./error-envelope.js";
-export * from "./facilitator-chain.js";
-export * from "./facilitator-chains-response.js";
+export * from "./facilitator-network.js";
+export * from "./facilitator-networks-response.js";
 export * from "./facilitator-payment-request.js";
 export * from "./facilitator-supported-response.js";
 export * from "./feedback-category.js";

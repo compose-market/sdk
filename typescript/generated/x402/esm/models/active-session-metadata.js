@@ -15,7 +15,7 @@ export const ActiveSessionMetadata$inboundSchema = z.object({
     budgetLocked: types.optional(types.string()),
     budgetRemaining: types.optional(types.string()),
     expiresAt: types.optional(types.number()),
-    chainId: types.optional(types.number()),
+    network: types.optional(types.string()),
     name: types.optional(types.string()),
     status: types.optional(z.record(z.string(), z.any())),
 });

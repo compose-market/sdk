@@ -2,13 +2,13 @@ import * as z from "zod/v4-mini";
 import * as models from "../index.js";
 export type CreateRequest = {
     xSessionUserAddress: string;
-    xChainId: number;
+    xNetworkId: string;
     body: models.KeyCreateRequest;
 };
 /** @internal */
 export type CreateRequest$Outbound = {
     "x-session-user-address": string;
-    "x-chain-id": number;
+    "x-network-id": string;
     body: models.KeyCreateRequest$Outbound;
 };
 /** @internal */

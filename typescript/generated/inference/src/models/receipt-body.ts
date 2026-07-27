@@ -8,14 +8,11 @@ import { safeParse } from "../lib/schemas.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
-import {
-  ReceiptLineItem,
-  ReceiptLineItem$inboundSchema,
-} from "./receipt-line-item.js";
+import { LineItem, LineItem$inboundSchema } from "./line-item.js";
 
 export type ReceiptBody = {
   subject?: string | undefined;
-  lineItems?: Array<ReceiptLineItem> | undefined;
+  lineItems?: Array<LineItem> | undefined;
   /**
    * Non-negative integer amount in USDC atomic units.
    */
@@ -40,7 +37,7 @@ export const ReceiptBody$inboundSchema: z.ZodMiniType<ReceiptBody, unknown> = z
     z.catchall(
       z.object({
         subject: types.optional(types.string()),
-        line_items: types.optional(z.array(ReceiptLineItem$inboundSchema)),
+        line_items: types.optional(z.array(LineItem$inboundSchema)),
         provider_amount_wei: types.optional(types.string()),
         platform_fee_wei: types.optional(types.string()),
         final_amount_wei: types.optional(types.string()),

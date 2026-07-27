@@ -8,14 +8,14 @@ import * as models from "../index.js";
 
 export type SubmitRequest = {
   xSessionUserAddress?: string | undefined;
-  xChainId?: number | undefined;
+  xNetworkId?: string | undefined;
   body: models.FeedbackSubmitRequestUnion;
 };
 
 /** @internal */
 export type SubmitRequest$Outbound = {
   "x-session-user-address"?: string | undefined;
-  "x-chain-id"?: number | undefined;
+  "x-network-id"?: string | undefined;
   body: models.FeedbackSubmitRequestUnion$Outbound;
 };
 
@@ -26,13 +26,13 @@ export const SubmitRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     xSessionUserAddress: z.optional(z.string()),
-    xChainId: z.optional(z.int()),
+    xNetworkId: z.optional(z.string()),
     body: models.FeedbackSubmitRequestUnion$outboundSchema,
   }),
   z.transform((v) => {
     return remap$(v, {
       xSessionUserAddress: "x-session-user-address",
-      xChainId: "x-chain-id",
+      xNetworkId: "x-network-id",
     });
   }),
 );

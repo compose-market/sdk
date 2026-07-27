@@ -9,6 +9,7 @@ export const WorkflowStreamRequest$outboundSchema = z.catchall(z.object({
     threadId: z.optional(z.string()),
     image: z.optional(z.string()),
     audio: z.optional(z.string()),
+    attachment: z.optional(AttachmentInput$outboundSchema),
     attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
     continuous: z.optional(z.boolean()),
     runId: z.optional(z.string()),

@@ -7,9 +7,11 @@ import { safeParse } from "../lib/schemas.js";
 import * as openEnums from "../types/enums.js";
 import * as types from "../types/primitives.js";
 import { ReceiptBody$inboundSchema } from "./receipt-body.js";
+import { ResponseOutputItem$inboundSchema, } from "./response-output-item.js";
 export const Status = {
     Completed: "completed",
     InProgress: "in_progress",
+    Incomplete: "incomplete",
     Failed: "failed",
     Cancelled: "cancelled",
 };
@@ -23,7 +25,7 @@ export const ResponseObject$inboundSchema = z.pipe(z.catchall(z.object({
     created_at: types.number(),
     status: Status$inboundSchema,
     model: types.string(),
-    output: z.array(z.record(z.string(), z.any())),
+    output: z.array(ResponseOutputItem$inboundSchema),
     usage: types.optional(z.record(z.string(), z.any())),
     error: types.optional(z.record(z.string(), z.any())),
     previous_response_id: types.optional(types.string()),

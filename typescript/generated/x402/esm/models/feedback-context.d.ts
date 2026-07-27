@@ -22,7 +22,7 @@ export type FeedbackContext = {
     requestId?: string | undefined;
     paymentIntentId?: string | undefined;
     runId?: string | undefined;
-    chainId?: number | undefined;
+    network?: string | undefined;
     modelId?: string | undefined;
     provider?: string | undefined;
     agentWallet?: string | undefined;
@@ -73,7 +73,7 @@ export type FeedbackContext$Outbound = {
     requestId?: string | undefined;
     paymentIntentId?: string | undefined;
     runId?: string | undefined;
-    chainId?: number | undefined;
+    network?: string | undefined;
     modelId?: string | undefined;
     provider?: string | undefined;
     agentWallet?: string | undefined;

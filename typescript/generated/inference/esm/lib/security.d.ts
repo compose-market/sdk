@@ -6,10 +6,11 @@ type OAuth2PasswordFlow = {
     clientSecret?: string | undefined;
     tokenURL: string;
 };
-export declare enum SecurityErrorCode {
-    Incomplete = "incomplete",
-    UnrecognisedSecurityType = "unrecognized_security_type"
-}
+export declare const SecurityErrorCode: {
+    readonly Incomplete: "incomplete";
+    readonly UnrecognisedSecurityType: "unrecognized_security_type";
+};
+export type SecurityErrorCode = (typeof SecurityErrorCode)[keyof typeof SecurityErrorCode];
 export declare class SecurityError extends Error {
     code: SecurityErrorCode;
     constructor(code: SecurityErrorCode, message: string);

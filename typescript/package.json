@@ -1,6 +1,6 @@
 {
   "name": "@compose-market/sdk",
-  "version": "0.8.9",
+  "version": "0.8.23",
   "description": "Official Compose.Market SDK: Compose Keys, x402 facilitator, multi-provider model catalog, native streaming inference with typed receipts, unified tool-call events, agent + workflow runtime streams, live session events, and wallet-scoped persistence.",
   "keywords": [
     "compose",
@@ -30,6 +30,16 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./chains": {
+      "types": "./dist/chains/index.d.ts",
+      "import": "./dist/chains/index.js",
+      "default": "./dist/chains/index.js"
+    },
+    "./blockchain": {
+      "types": "./dist/blockchain/index.d.ts",
+      "import": "./dist/blockchain/index.js",
+      "default": "./dist/blockchain/index.js"
     },
     "./inference": {
       "types": "./generated/inference/esm/index.d.ts",
@@ -67,14 +77,14 @@
       "default": "./generated/x402/esm/sdk/x402.js"
     },
     "./x402/keys": {
-      "types": "./generated/x402/esm/sdk/compose-keys.d.ts",
-      "import": "./generated/x402/esm/sdk/compose-keys.js",
-      "default": "./generated/x402/esm/sdk/compose-keys.js"
+      "types": "./generated/x402/esm/sdk/keys.d.ts",
+      "import": "./generated/x402/esm/sdk/keys.js",
+      "default": "./generated/x402/esm/sdk/keys.js"
     },
     "./x402/session": {
-      "types": "./generated/x402/esm/sdk/compose-keys.d.ts",
-      "import": "./generated/x402/esm/sdk/compose-keys.js",
-      "default": "./generated/x402/esm/sdk/compose-keys.js"
+      "types": "./generated/x402/esm/sdk/keys.d.ts",
+      "import": "./generated/x402/esm/sdk/keys.js",
+      "default": "./generated/x402/esm/sdk/keys.js"
     },
     "./x402/payments": {
       "types": "./generated/x402/esm/sdk/payments.d.ts",
@@ -229,7 +239,7 @@
     "build:generated:channels": "rm -rf generated/channels/esm && npm --prefix generated/channels install --ignore-scripts && npm --prefix generated/channels run build",
     "build:generated": "npm run build:generated:x402 && npm run build:generated:inference && npm run build:generated:memory && npm run build:generated:manowar && npm run build:generated:channels",
     "build": "npm run sync-version && npm run clean && tsc -p tsconfig.json && npm run build:generated",
-    "test": "npm run sync-version && node --import tsx --test tests/sdk.unit.test.ts tests/sdk.streaming.test.ts tests/sdk.contract.test.ts tests/sdk.session-events.test.ts tests/sdk.events.test.ts tests/sdk.runtime-streams.test.ts",
+    "test": "npm run sync-version && node --import tsx --test tests/sdk.unit.test.ts tests/sdk.streaming.test.ts tests/sdk.contract.test.ts tests/sdk.session-events.test.ts tests/sdk.events.test.ts tests/sdk.runtime-streams.test.ts tests/sdk.blockchain.test.ts",
     "test:build": "npm run build && npm test",
     "obs:eval": "tsx tests/e2e/eval-recall.ts",
     "obs:retention": "tsx tests/e2e/memory-d-validation.ts",
@@ -237,16 +247,17 @@
     "prepublishOnly": "npm run test:build"
   },
   "devDependencies": {
-    "@types/node": "^26.1.0",
+    "@types/node": "^26.1.1",
     "dotenv": "^17.4.2",
-    "tsx": "^4.23.0",
-    "typescript": "^6.0.3"
+    "tsx": "^4.23.1",
+    "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@compose-market/core": "^0.2.6",
-    "@x402/core": "^2.17.0",
-    "@x402/evm": "^2.17.0",
-    "viem": "^2.54.6",
+    "@compose-market/core": "^0.2.16",
+    "@solana/kit": "^7.0.0",
+    "@x402/core": "^2.19.0",
+    "@x402/evm": "^2.19.0",
+    "viem": "^2.55.8",
     "zod": "^4.4.3"
   },
   "publishConfig": {

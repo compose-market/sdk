@@ -30,7 +30,7 @@ export type ActiveSessionMetadata = {
    */
   budgetRemaining?: string | undefined;
   expiresAt?: number | undefined;
-  chainId?: number | undefined;
+  network?: string | undefined;
   name?: string | undefined;
   status?: { [k: string]: any } | undefined;
 };
@@ -49,7 +49,7 @@ export const ActiveSessionMetadata$inboundSchema: z.ZodMiniType<
   budgetLocked: types.optional(types.string()),
   budgetRemaining: types.optional(types.string()),
   expiresAt: types.optional(types.number()),
-  chainId: types.optional(types.number()),
+  network: types.optional(types.string()),
   name: types.optional(types.string()),
   status: types.optional(z.record(z.string(), z.any())),
 });

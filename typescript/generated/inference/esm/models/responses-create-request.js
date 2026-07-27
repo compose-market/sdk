@@ -3,9 +3,13 @@
  */
 import * as z from "zod/v4-mini";
 import { remap as remap$ } from "../lib/primitives.js";
+import { smartUnion } from "../types/smart-union.js";
 import { AttachmentInput$outboundSchema, } from "./attachment-input.js";
 import { ReasoningOptions$outboundSchema, } from "./reasoning-options.js";
 import { ResponseFormat$outboundSchema, } from "./response-format.js";
+import { ResponsesFunctionTool$outboundSchema, } from "./responses-function-tool.js";
+import { ResponsesInputItem$outboundSchema, } from "./responses-input-item.js";
+import { ResponsesToolChoice$outboundSchema, } from "./responses-tool-choice.js";
 import { StreamOptions$outboundSchema, } from "./stream-options.js";
 export const Modality = {
     Text: "text",
@@ -15,20 +19,29 @@ export const Modality = {
     Embedding: "embedding",
 };
 /** @internal */
+export const Input$outboundSchema = smartUnion([z.string(), z.array(ResponsesInputItem$outboundSchema)]);
+export function inputToJSON(input) {
+    return JSON.stringify(Input$outboundSchema.parse(input));
+}
+/** @internal */
 export const Modality$outboundSchema = z.enum(Modality);
 /** @internal */
 export const ResponsesCreateRequest$outboundSchema = z.pipe(z.catchall(z.object({
     model: z.string(),
-    input: z.any(),
+    input: smartUnion([
+        z.string(),
+        z.array(ResponsesInputItem$outboundSchema),
+    ]),
     attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
+    attachment: z.optional(AttachmentInput$outboundSchema),
     stream: z.optional(z.boolean()),
     modalities: z.optional(z.array(Modality$outboundSchema)),
     instructions: z.optional(z.string()),
     previousResponseId: z.optional(z.string()),
     maxOutputTokens: z.optional(z.int()),
     temperature: z.optional(z.number()),
-    tools: z.optional(z.array(z.record(z.string(), z.any()))),
-    toolChoice: z.optional(z.any()),
+    tools: z.optional(z.array(ResponsesFunctionTool$outboundSchema)),
+    toolChoice: z.optional(ResponsesToolChoice$outboundSchema),
     responseFormat: z.optional(ResponseFormat$outboundSchema),
     streamOptions: z.optional(StreamOptions$outboundSchema),
     parallelToolCalls: z.optional(z.boolean()),

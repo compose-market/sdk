@@ -5,7 +5,7 @@ import * as z from "zod/v4-mini";
 /** @internal */
 export const SessionEventsSubscribeRequest$outboundSchema = z.object({
     userAddress: z.string(),
-    chainId: z.int(),
+    network: z.string(),
 });
 export function sessionEventsSubscribeRequestToJSON(sessionEventsSubscribeRequest) {
     return JSON.stringify(SessionEventsSubscribeRequest$outboundSchema.parse(sessionEventsSubscribeRequest));

@@ -27,7 +27,7 @@ export type KeyCreateResponse = {
   budgetRemaining: string;
   createdAt: number;
   expiresAt: number;
-  chainId: number;
+  network: string;
   name?: string | undefined;
 };
 
@@ -44,7 +44,7 @@ export const KeyCreateResponse$inboundSchema: z.ZodMiniType<
   budgetRemaining: types.string(),
   createdAt: types.number(),
   expiresAt: types.number(),
-  chainId: types.number(),
+  network: types.string(),
   name: types.optional(types.string()),
 });
 

@@ -7,12 +7,12 @@ import * as models from "../index.js";
 /** @internal */
 export const CreateRequest$outboundSchema = z.pipe(z.object({
     xSessionUserAddress: z.string(),
-    xChainId: z.int(),
+    xNetworkId: z.string(),
     body: models.KeyCreateRequest$outboundSchema,
 }), z.transform((v) => {
     return remap$(v, {
         xSessionUserAddress: "x-session-user-address",
-        xChainId: "x-chain-id",
+        xNetworkId: "x-network-id",
     });
 }));
 export function createRequestToJSON(createRequest) {

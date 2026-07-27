@@ -33,7 +33,7 @@ export type KeyRecord = {
   revokedAt?: number | undefined;
   lastUsedAt?: number | undefined;
   name?: string | undefined;
-  chainId?: number | undefined;
+  network?: string | undefined;
 };
 
 /** @internal */
@@ -50,7 +50,7 @@ export const KeyRecord$inboundSchema: z.ZodMiniType<KeyRecord, unknown> = z
     revokedAt: types.optional(types.number()),
     lastUsedAt: types.optional(types.number()),
     name: types.optional(types.string()),
-    chainId: types.optional(types.number()),
+    network: types.optional(types.string()),
   });
 
 export function keyRecordFromJSON(

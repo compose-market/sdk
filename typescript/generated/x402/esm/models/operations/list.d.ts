@@ -4,7 +4,7 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 import * as models from "../index.js";
 export type ListRequest = {
     xSessionUserAddress: string;
-    xChainId: number;
+    xNetworkId: string;
 };
 /**
  * Keys owned by the wallet.
@@ -15,7 +15,7 @@ export type ListResponse = {
 /** @internal */
 export type ListRequest$Outbound = {
     "x-session-user-address": string;
-    "x-chain-id": number;
+    "x-network-id": string;
 };
 /** @internal */
 export declare const ListRequest$outboundSchema: z.ZodMiniType<ListRequest$Outbound, ListRequest>;

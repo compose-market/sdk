@@ -15,7 +15,7 @@ export const KeyCreateResponse$inboundSchema = z.object({
     budgetRemaining: types.string(),
     createdAt: types.number(),
     expiresAt: types.number(),
-    chainId: types.number(),
+    network: types.string(),
     name: types.optional(types.string()),
 });
 export function keyCreateResponseFromJSON(jsonString) {

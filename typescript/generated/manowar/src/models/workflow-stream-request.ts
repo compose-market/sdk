@@ -14,6 +14,7 @@ export type WorkflowStreamRequest = {
   threadId?: string | undefined;
   image?: string | undefined;
   audio?: string | undefined;
+  attachment?: AttachmentInput | undefined;
   attachments?: Array<AttachmentInput> | undefined;
   continuous?: boolean | undefined;
   runId?: string | undefined;
@@ -27,6 +28,7 @@ export type WorkflowStreamRequest$Outbound = {
   threadId?: string | undefined;
   image?: string | undefined;
   audio?: string | undefined;
+  attachment?: AttachmentInput$Outbound | undefined;
   attachments?: Array<AttachmentInput$Outbound> | undefined;
   continuous?: boolean | undefined;
   runId?: string | undefined;
@@ -44,6 +46,7 @@ export const WorkflowStreamRequest$outboundSchema: z.ZodMiniType<
     threadId: z.optional(z.string()),
     image: z.optional(z.string()),
     audio: z.optional(z.string()),
+    attachment: z.optional(AttachmentInput$outboundSchema),
     attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
     continuous: z.optional(z.boolean()),
     runId: z.optional(z.string()),

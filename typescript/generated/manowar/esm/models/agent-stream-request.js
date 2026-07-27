@@ -10,6 +10,7 @@ export const AgentStreamRequest$outboundSchema = z.catchall(z.object({
     runId: z.optional(z.string()),
     workflowWallet: z.optional(z.string()),
     userAddress: z.optional(z.string()),
+    attachment: z.optional(AttachmentInput$outboundSchema),
     attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
     sessionGrants: z.optional(z.array(z.string())),
     cloudPermissions: z.optional(z.array(z.string())),

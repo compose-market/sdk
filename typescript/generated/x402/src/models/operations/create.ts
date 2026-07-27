@@ -8,14 +8,14 @@ import * as models from "../index.js";
 
 export type CreateRequest = {
   xSessionUserAddress: string;
-  xChainId: number;
+  xNetworkId: string;
   body: models.KeyCreateRequest;
 };
 
 /** @internal */
 export type CreateRequest$Outbound = {
   "x-session-user-address": string;
-  "x-chain-id": number;
+  "x-network-id": string;
   body: models.KeyCreateRequest$Outbound;
 };
 
@@ -26,13 +26,13 @@ export const CreateRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     xSessionUserAddress: z.string(),
-    xChainId: z.int(),
+    xNetworkId: z.string(),
     body: models.KeyCreateRequest$outboundSchema,
   }),
   z.transform((v) => {
     return remap$(v, {
       xSessionUserAddress: "x-session-user-address",
-      xChainId: "x-chain-id",
+      xNetworkId: "x-network-id",
     });
   }),
 );

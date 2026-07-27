@@ -19,7 +19,7 @@ export const KeyRecord$inboundSchema = z
     revokedAt: types.optional(types.number()),
     lastUsedAt: types.optional(types.number()),
     name: types.optional(types.string()),
-    chainId: types.optional(types.number()),
+    network: types.optional(types.string()),
 });
 export function keyRecordFromJSON(jsonString) {
     return safeParse(jsonString, (x) => KeyRecord$inboundSchema.parse(JSON.parse(x)), `Failed to parse 'KeyRecord' from JSON`);

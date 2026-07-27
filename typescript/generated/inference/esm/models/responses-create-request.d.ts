@@ -3,7 +3,11 @@ import { ClosedEnum } from "../types/enums.js";
 import { AttachmentInput, AttachmentInput$Outbound } from "./attachment-input.js";
 import { ReasoningOptions, ReasoningOptions$Outbound } from "./reasoning-options.js";
 import { ResponseFormat, ResponseFormat$Outbound } from "./response-format.js";
+import { ResponsesFunctionTool, ResponsesFunctionTool$Outbound } from "./responses-function-tool.js";
+import { ResponsesInputItem, ResponsesInputItem$Outbound } from "./responses-input-item.js";
+import { ResponsesToolChoice, ResponsesToolChoice$Outbound } from "./responses-tool-choice.js";
 import { StreamOptions, StreamOptions$Outbound } from "./stream-options.js";
+export type Input = string | Array<ResponsesInputItem>;
 export declare const Modality: {
     readonly Text: "text";
     readonly Image: "image";
@@ -14,18 +18,17 @@ export declare const Modality: {
 export type Modality = ClosedEnum<typeof Modality>;
 export type ResponsesCreateRequest = {
     model: string;
-    input: any;
+    input: string | Array<ResponsesInputItem>;
     attachments?: Array<AttachmentInput> | undefined;
+    attachment?: AttachmentInput | undefined;
     stream?: boolean | undefined;
     modalities?: Array<Modality> | undefined;
     instructions?: string | undefined;
     previousResponseId?: string | undefined;
     maxOutputTokens?: number | undefined;
     temperature?: number | undefined;
-    tools?: Array<{
-        [k: string]: any;
-    }> | undefined;
-    toolChoice?: any | undefined;
+    tools?: Array<ResponsesFunctionTool> | undefined;
+    toolChoice?: ResponsesToolChoice | undefined;
     responseFormat?: ResponseFormat | undefined;
     streamOptions?: StreamOptions | undefined;
     parallelToolCalls?: boolean | undefined;
@@ -55,22 +58,26 @@ export type ResponsesCreateRequest = {
     [additionalProperties: string]: unknown;
 };
 /** @internal */
+export type Input$Outbound = string | Array<ResponsesInputItem$Outbound>;
+/** @internal */
+export declare const Input$outboundSchema: z.ZodMiniType<Input$Outbound, Input>;
+export declare function inputToJSON(input: Input): string;
+/** @internal */
 export declare const Modality$outboundSchema: z.ZodMiniEnum<typeof Modality>;
 /** @internal */
 export type ResponsesCreateRequest$Outbound = {
     model: string;
-    input: any;
+    input: string | Array<ResponsesInputItem$Outbound>;
     attachments?: Array<AttachmentInput$Outbound> | undefined;
+    attachment?: AttachmentInput$Outbound | undefined;
     stream?: boolean | undefined;
     modalities?: Array<string> | undefined;
     instructions?: string | undefined;
     previous_response_id?: string | undefined;
     max_output_tokens?: number | undefined;
     temperature?: number | undefined;
-    tools?: Array<{
-        [k: string]: any;
-    }> | undefined;
-    tool_choice?: any | undefined;
+    tools?: Array<ResponsesFunctionTool$Outbound> | undefined;
+    tool_choice?: ResponsesToolChoice$Outbound | undefined;
     response_format?: ResponseFormat$Outbound | undefined;
     stream_options?: StreamOptions$Outbound | undefined;
     parallel_tool_calls?: boolean | undefined;

@@ -8,11 +8,11 @@ import * as models from "../index.js";
 /** @internal */
 export const ListRequest$outboundSchema = z.pipe(z.object({
     xSessionUserAddress: z.string(),
-    xChainId: z.int(),
+    xNetworkId: z.string(),
 }), z.transform((v) => {
     return remap$(v, {
         xSessionUserAddress: "x-session-user-address",
-        xChainId: "x-chain-id",
+        xNetworkId: "x-network-id",
     });
 }));
 export function listRequestToJSON(listRequest) {

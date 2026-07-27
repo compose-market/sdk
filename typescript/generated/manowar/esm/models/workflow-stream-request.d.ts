@@ -5,6 +5,7 @@ export type WorkflowStreamRequest = {
     threadId?: string | undefined;
     image?: string | undefined;
     audio?: string | undefined;
+    attachment?: AttachmentInput | undefined;
     attachments?: Array<AttachmentInput> | undefined;
     continuous?: boolean | undefined;
     runId?: string | undefined;
@@ -17,6 +18,7 @@ export type WorkflowStreamRequest$Outbound = {
     threadId?: string | undefined;
     image?: string | undefined;
     audio?: string | undefined;
+    attachment?: AttachmentInput$Outbound | undefined;
     attachments?: Array<AttachmentInput$Outbound> | undefined;
     continuous?: boolean | undefined;
     runId?: string | undefined;

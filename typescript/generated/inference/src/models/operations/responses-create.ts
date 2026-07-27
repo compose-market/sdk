@@ -18,7 +18,7 @@ export type ResponsesCreateSecurity = {
 
 export type ResponsesCreateRequest = {
   xSessionUserAddress?: string | undefined;
-  xChainId?: number | undefined;
+  xNetworkId?: string | undefined;
   xX402MaxAmountWei?: string | undefined;
   xIdempotencyKey?: string | undefined;
   body: models.ResponsesCreateRequest;
@@ -65,7 +65,7 @@ export function responsesCreateSecurityToJSON(
 /** @internal */
 export type ResponsesCreateRequest$Outbound = {
   "x-session-user-address"?: string | undefined;
-  "x-chain-id"?: number | undefined;
+  "x-network-id"?: string | undefined;
   "x-x402-max-amount-wei"?: string | undefined;
   "x-idempotency-key"?: string | undefined;
   body: models.ResponsesCreateRequest$Outbound;
@@ -78,7 +78,7 @@ export const ResponsesCreateRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     xSessionUserAddress: z.optional(z.string()),
-    xChainId: z.optional(z.int()),
+    xNetworkId: z.optional(z.string()),
     xX402MaxAmountWei: z.optional(z.string()),
     xIdempotencyKey: z.optional(z.string()),
     body: models.ResponsesCreateRequest$outboundSchema,
@@ -86,7 +86,7 @@ export const ResponsesCreateRequest$outboundSchema: z.ZodMiniType<
   z.transform((v) => {
     return remap$(v, {
       xSessionUserAddress: "x-session-user-address",
-      xChainId: "x-chain-id",
+      xNetworkId: "x-network-id",
       xX402MaxAmountWei: "x-x402-max-amount-wei",
       xIdempotencyKey: "x-idempotency-key",
     });

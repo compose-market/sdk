@@ -6,6 +6,7 @@ export type AgentStreamRequest = {
     runId?: string | undefined;
     workflowWallet?: string | undefined;
     userAddress?: string | undefined;
+    attachment?: AttachmentInput | undefined;
     attachments?: Array<AttachmentInput> | undefined;
     sessionGrants?: Array<string> | undefined;
     cloudPermissions?: Array<string> | undefined;
@@ -21,6 +22,7 @@ export type AgentStreamRequest$Outbound = {
     runId?: string | undefined;
     workflowWallet?: string | undefined;
     userAddress?: string | undefined;
+    attachment?: AttachmentInput$Outbound | undefined;
     attachments?: Array<AttachmentInput$Outbound> | undefined;
     sessionGrants?: Array<string> | undefined;
     cloudPermissions?: Array<string> | undefined;

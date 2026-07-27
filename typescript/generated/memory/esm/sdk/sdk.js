@@ -6,7 +6,7 @@ import { Memory } from "./memory.js";
 export class SDK extends ClientSDK {
     _memory;
     get memory() {
-        return (this._memory ??= new Memory(this._options));
+        return (this._memory ?? (this._memory = new Memory(this._options)));
     }
 }
 //# sourceMappingURL=sdk.js.map

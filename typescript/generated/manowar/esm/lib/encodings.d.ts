@@ -31,8 +31,8 @@ export declare function encodeJSON(key: string, value: unknown, options?: {
     charEncoding?: "percent" | "none";
 }): string | undefined;
 export declare const encodeSimple: (key: string, value: unknown, options?: {
-    explode?: boolean | undefined;
-    charEncoding?: "none" | "percent" | undefined;
+    explode?: boolean;
+    charEncoding?: "none" | "percent";
 } | undefined) => string | undefined;
 export declare function queryJoin(...args: (string | undefined)[]): string;
 type QueryEncoderOptions = {

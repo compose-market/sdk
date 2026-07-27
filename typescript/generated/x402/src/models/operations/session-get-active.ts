@@ -7,13 +7,13 @@ import { remap as remap$ } from "../../lib/primitives.js";
 
 export type SessionGetActiveRequest = {
   xSessionUserAddress: string;
-  xChainId: number;
+  xNetworkId: string;
 };
 
 /** @internal */
 export type SessionGetActiveRequest$Outbound = {
   "x-session-user-address": string;
-  "x-chain-id": number;
+  "x-network-id": string;
 };
 
 /** @internal */
@@ -23,12 +23,12 @@ export const SessionGetActiveRequest$outboundSchema: z.ZodMiniType<
 > = z.pipe(
   z.object({
     xSessionUserAddress: z.string(),
-    xChainId: z.int(),
+    xNetworkId: z.string(),
   }),
   z.transform((v) => {
     return remap$(v, {
       xSessionUserAddress: "x-session-user-address",
-      xChainId: "x-chain-id",
+      xNetworkId: "x-network-id",
     });
   }),
 );

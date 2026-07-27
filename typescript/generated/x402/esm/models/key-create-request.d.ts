@@ -7,7 +7,7 @@ export type KeyCreateRequest = {
     budgetLimit: string;
     expiresAt: number;
     purpose: KeyPurpose;
-    chainId: number;
+    network: string;
     name?: string | undefined;
 };
 /** @internal */
@@ -15,7 +15,7 @@ export type KeyCreateRequest$Outbound = {
     budgetLimit: string;
     expiresAt: number;
     purpose: string;
-    chainId: number;
+    network: string;
     name?: string | undefined;
 };
 /** @internal */

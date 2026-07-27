@@ -3,9 +3,9 @@
  */
 
 import { ClientSDK } from "../lib/sdks.js";
-import { ComposeKeys } from "./compose-keys.js";
 import { Feedback } from "./feedback.js";
 import { Health } from "./health.js";
+import { Keys } from "./keys.js";
 import { Payments } from "./payments.js";
 import { X402 } from "./x402.js";
 
@@ -20,9 +20,9 @@ export class SDK extends ClientSDK {
     return (this._x402 ??= new X402(this._options));
   }
 
-  private _composeKeys?: ComposeKeys;
-  get composeKeys(): ComposeKeys {
-    return (this._composeKeys ??= new ComposeKeys(this._options));
+  private _keys?: Keys;
+  get keys(): Keys {
+    return (this._keys ??= new Keys(this._options));
   }
 
   private _payments?: Payments;

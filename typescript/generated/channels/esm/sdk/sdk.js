@@ -6,7 +6,7 @@ import { Channels } from "./channels.js";
 export class SDK extends ClientSDK {
     _channels;
     get channels() {
-        return (this._channels ??= new Channels(this._options));
+        return (this._channels ?? (this._channels = new Channels(this._options)));
     }
 }
 //# sourceMappingURL=sdk.js.map

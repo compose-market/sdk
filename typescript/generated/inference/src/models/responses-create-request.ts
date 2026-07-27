@@ -5,6 +5,7 @@
 import * as z from "zod/v4-mini";
 import { remap as remap$ } from "../lib/primitives.js";
 import { ClosedEnum } from "../types/enums.js";
+import { smartUnion } from "../types/smart-union.js";
 import {
   AttachmentInput,
   AttachmentInput$Outbound,
@@ -21,10 +22,27 @@ import {
   ResponseFormat$outboundSchema,
 } from "./response-format.js";
 import {
+  ResponsesFunctionTool,
+  ResponsesFunctionTool$Outbound,
+  ResponsesFunctionTool$outboundSchema,
+} from "./responses-function-tool.js";
+import {
+  ResponsesInputItem,
+  ResponsesInputItem$Outbound,
+  ResponsesInputItem$outboundSchema,
+} from "./responses-input-item.js";
+import {
+  ResponsesToolChoice,
+  ResponsesToolChoice$Outbound,
+  ResponsesToolChoice$outboundSchema,
+} from "./responses-tool-choice.js";
+import {
   StreamOptions,
   StreamOptions$Outbound,
   StreamOptions$outboundSchema,
 } from "./stream-options.js";
+
+export type Input = string | Array<ResponsesInputItem>;
 
 export const Modality = {
   Text: "text",
@@ -37,16 +55,17 @@ export type Modality = ClosedEnum<typeof Modality>;
 
 export type ResponsesCreateRequest = {
   model: string;
-  input: any;
+  input: string | Array<ResponsesInputItem>;
   attachments?: Array<AttachmentInput> | undefined;
+  attachment?: AttachmentInput | undefined;
   stream?: boolean | undefined;
   modalities?: Array<Modality> | undefined;
   instructions?: string | undefined;
   previousResponseId?: string | undefined;
   maxOutputTokens?: number | undefined;
   temperature?: number | undefined;
-  tools?: Array<{ [k: string]: any }> | undefined;
-  toolChoice?: any | undefined;
+  tools?: Array<ResponsesFunctionTool> | undefined;
+  toolChoice?: ResponsesToolChoice | undefined;
   responseFormat?: ResponseFormat | undefined;
   streamOptions?: StreamOptions | undefined;
   parallelToolCalls?: boolean | undefined;
@@ -73,6 +92,17 @@ export type ResponsesCreateRequest = {
 };
 
 /** @internal */
+export type Input$Outbound = string | Array<ResponsesInputItem$Outbound>;
+
+/** @internal */
+export const Input$outboundSchema: z.ZodMiniType<Input$Outbound, Input> =
+  smartUnion([z.string(), z.array(ResponsesInputItem$outboundSchema)]);
+
+export function inputToJSON(input: Input): string {
+  return JSON.stringify(Input$outboundSchema.parse(input));
+}
+
+/** @internal */
 export const Modality$outboundSchema: z.ZodMiniEnum<typeof Modality> = z.enum(
   Modality,
 );
@@ -80,16 +110,17 @@ export const Modality$outboundSchema: z.ZodMiniEnum<typeof Modality> = z.enum(
 /** @internal */
 export type ResponsesCreateRequest$Outbound = {
   model: string;
-  input: any;
+  input: string | Array<ResponsesInputItem$Outbound>;
   attachments?: Array<AttachmentInput$Outbound> | undefined;
+  attachment?: AttachmentInput$Outbound | undefined;
   stream?: boolean | undefined;
   modalities?: Array<string> | undefined;
   instructions?: string | undefined;
   previous_response_id?: string | undefined;
   max_output_tokens?: number | undefined;
   temperature?: number | undefined;
-  tools?: Array<{ [k: string]: any }> | undefined;
-  tool_choice?: any | undefined;
+  tools?: Array<ResponsesFunctionTool$Outbound> | undefined;
+  tool_choice?: ResponsesToolChoice$Outbound | undefined;
   response_format?: ResponseFormat$Outbound | undefined;
   stream_options?: StreamOptions$Outbound | undefined;
   parallel_tool_calls?: boolean | undefined;
@@ -123,16 +154,20 @@ export const ResponsesCreateRequest$outboundSchema: z.ZodMiniType<
   z.catchall(
     z.object({
       model: z.string(),
-      input: z.any(),
+      input: smartUnion([
+        z.string(),
+        z.array(ResponsesInputItem$outboundSchema),
+      ]),
       attachments: z.optional(z.array(AttachmentInput$outboundSchema)),
+      attachment: z.optional(AttachmentInput$outboundSchema),
       stream: z.optional(z.boolean()),
       modalities: z.optional(z.array(Modality$outboundSchema)),
       instructions: z.optional(z.string()),
       previousResponseId: z.optional(z.string()),
       maxOutputTokens: z.optional(z.int()),
       temperature: z.optional(z.number()),
-      tools: z.optional(z.array(z.record(z.string(), z.any()))),
-      toolChoice: z.optional(z.any()),
+      tools: z.optional(z.array(ResponsesFunctionTool$outboundSchema)),
+      toolChoice: z.optional(ResponsesToolChoice$outboundSchema),
       responseFormat: z.optional(ResponseFormat$outboundSchema),
       streamOptions: z.optional(StreamOptions$outboundSchema),
       parallelToolCalls: z.optional(z.boolean()),

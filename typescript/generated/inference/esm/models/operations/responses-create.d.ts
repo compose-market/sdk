@@ -8,7 +8,7 @@ export type ResponsesCreateSecurity = {
 };
 export type ResponsesCreateRequest = {
     xSessionUserAddress?: string | undefined;
-    xChainId?: number | undefined;
+    xNetworkId?: string | undefined;
     xX402MaxAmountWei?: string | undefined;
     xIdempotencyKey?: string | undefined;
     body: models.ResponsesCreateRequest;
@@ -31,7 +31,7 @@ export declare function responsesCreateSecurityToJSON(responsesCreateSecurity: R
 /** @internal */
 export type ResponsesCreateRequest$Outbound = {
     "x-session-user-address"?: string | undefined;
-    "x-chain-id"?: number | undefined;
+    "x-network-id"?: string | undefined;
     "x-x402-max-amount-wei"?: string | undefined;
     "x-idempotency-key"?: string | undefined;
     body: models.ResponsesCreateRequest$Outbound;

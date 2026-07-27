@@ -8,7 +8,7 @@ export const KeyCreateRequest$outboundSchema = z.object({
     budgetLimit: z.string(),
     expiresAt: z.int(),
     purpose: KeyPurpose$outboundSchema,
-    chainId: z.int(),
+    network: z.string(),
     name: z.optional(z.string()),
 });
 export function keyCreateRequestToJSON(keyCreateRequest) {

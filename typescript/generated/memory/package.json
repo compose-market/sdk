@@ -1,6 +1,6 @@
 {
   "name": "openapi",
-  "version": "0.8.9",
+  "version": "0.8.23",
   "author": "Speakeasy",
   "type": "module",
   "main": "./esm/index.js",

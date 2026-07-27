@@ -9,19 +9,19 @@ import { Models } from "./models.js";
 export class SDK extends ClientSDK {
     _health;
     get health() {
-        return (this._health ??= new Health(this._options));
+        return (this._health ?? (this._health = new Health(this._options)));
     }
     _models;
     get models() {
-        return (this._models ??= new Models(this._options));
+        return (this._models ?? (this._models = new Models(this._options)));
     }
     _modality;
     get modality() {
-        return (this._modality ??= new Modality(this._options));
+        return (this._modality ?? (this._modality = new Modality(this._options)));
     }
     _inference;
     get inference() {
-        return (this._inference ??= new Inference(this._options));
+        return (this._inference ?? (this._inference = new Inference(this._options)));
     }
 }
 //# sourceMappingURL=sdk.js.map

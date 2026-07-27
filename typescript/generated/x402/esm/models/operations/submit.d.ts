@@ -2,13 +2,13 @@ import * as z from "zod/v4-mini";
 import * as models from "../index.js";
 export type SubmitRequest = {
     xSessionUserAddress?: string | undefined;
-    xChainId?: number | undefined;
+    xNetworkId?: string | undefined;
     body: models.FeedbackSubmitRequestUnion;
 };
 /** @internal */
 export type SubmitRequest$Outbound = {
     "x-session-user-address"?: string | undefined;
-    "x-chain-id"?: number | undefined;
+    "x-network-id"?: string | undefined;
     body: models.FeedbackSubmitRequestUnion$Outbound;
 };
 /** @internal */

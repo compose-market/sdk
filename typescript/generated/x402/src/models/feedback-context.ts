@@ -32,7 +32,7 @@ export type FeedbackContext = {
   requestId?: string | undefined;
   paymentIntentId?: string | undefined;
   runId?: string | undefined;
-  chainId?: number | undefined;
+  network?: string | undefined;
   modelId?: string | undefined;
   provider?: string | undefined;
   agentWallet?: string | undefined;
@@ -151,7 +151,7 @@ export const FeedbackContext$inboundSchema: z.ZodMiniType<
   requestId: types.optional(types.string()),
   paymentIntentId: types.optional(types.string()),
   runId: types.optional(types.string()),
-  chainId: types.optional(types.number()),
+  network: types.optional(types.string()),
   modelId: types.optional(types.string()),
   provider: types.optional(types.string()),
   agentWallet: types.optional(types.string()),
@@ -165,7 +165,7 @@ export type FeedbackContext$Outbound = {
   requestId?: string | undefined;
   paymentIntentId?: string | undefined;
   runId?: string | undefined;
-  chainId?: number | undefined;
+  network?: string | undefined;
   modelId?: string | undefined;
   provider?: string | undefined;
   agentWallet?: string | undefined;
@@ -183,7 +183,7 @@ export const FeedbackContext$outboundSchema: z.ZodMiniType<
   requestId: z.optional(z.string()),
   paymentIntentId: z.optional(z.string()),
   runId: z.optional(z.string()),
-  chainId: z.optional(z.int()),
+  network: z.optional(z.string()),
   modelId: z.optional(z.string()),
   provider: z.optional(z.string()),
   agentWallet: z.optional(z.string()),

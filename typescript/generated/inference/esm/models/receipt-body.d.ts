@@ -1,10 +1,10 @@
 import * as z from "zod/v4-mini";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
-import { ReceiptLineItem } from "./receipt-line-item.js";
+import { LineItem } from "./line-item.js";
 export type ReceiptBody = {
     subject?: string | undefined;
-    lineItems?: Array<ReceiptLineItem> | undefined;
+    lineItems?: Array<LineItem> | undefined;
     /**
      * Non-negative integer amount in USDC atomic units.
      */

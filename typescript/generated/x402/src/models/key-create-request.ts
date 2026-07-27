@@ -12,7 +12,7 @@ export type KeyCreateRequest = {
   budgetLimit: string;
   expiresAt: number;
   purpose: KeyPurpose;
-  chainId: number;
+  network: string;
   name?: string | undefined;
 };
 
@@ -21,7 +21,7 @@ export type KeyCreateRequest$Outbound = {
   budgetLimit: string;
   expiresAt: number;
   purpose: string;
-  chainId: number;
+  network: string;
   name?: string | undefined;
 };
 
@@ -33,7 +33,7 @@ export const KeyCreateRequest$outboundSchema: z.ZodMiniType<
   budgetLimit: z.string(),
   expiresAt: z.int(),
   purpose: KeyPurpose$outboundSchema,
-  chainId: z.int(),
+  network: z.string(),
   name: z.optional(z.string()),
 });
 

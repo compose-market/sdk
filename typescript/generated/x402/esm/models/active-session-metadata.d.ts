@@ -23,7 +23,7 @@ export type ActiveSessionMetadata = {
      */
     budgetRemaining?: string | undefined;
     expiresAt?: number | undefined;
-    chainId?: number | undefined;
+    network?: string | undefined;
     name?: string | undefined;
     status?: {
         [k: string]: any;

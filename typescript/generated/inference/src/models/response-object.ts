@@ -11,10 +11,15 @@ import { Result as SafeParseResult } from "../types/fp.js";
 import * as types from "../types/primitives.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 import { ReceiptBody, ReceiptBody$inboundSchema } from "./receipt-body.js";
+import {
+  ResponseOutputItem,
+  ResponseOutputItem$inboundSchema,
+} from "./response-output-item.js";
 
 export const Status = {
   Completed: "completed",
   InProgress: "in_progress",
+  Incomplete: "incomplete",
   Failed: "failed",
   Cancelled: "cancelled",
 } as const;
@@ -26,7 +31,7 @@ export type ResponseObject = {
   createdAt: number;
   status: Status;
   model: string;
-  output: Array<{ [k: string]: any }>;
+  output: Array<ResponseOutputItem>;
   usage?: { [k: string]: any } | undefined;
   error?: { [k: string]: any } | undefined;
   previousResponseId?: string | undefined;
@@ -51,7 +56,7 @@ export const ResponseObject$inboundSchema: z.ZodMiniType<
       created_at: types.number(),
       status: Status$inboundSchema,
       model: types.string(),
-      output: z.array(z.record(z.string(), z.any())),
+      output: z.array(ResponseOutputItem$inboundSchema),
       usage: types.optional(z.record(z.string(), z.any())),
       error: types.optional(z.record(z.string(), z.any())),
       previous_response_id: types.optional(types.string()),

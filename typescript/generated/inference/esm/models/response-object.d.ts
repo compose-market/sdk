@@ -3,9 +3,11 @@ import { OpenEnum } from "../types/enums.js";
 import { Result as SafeParseResult } from "../types/fp.js";
 import { SDKValidationError } from "./errors/sdk-validation-error.js";
 import { ReceiptBody } from "./receipt-body.js";
+import { ResponseOutputItem } from "./response-output-item.js";
 export declare const Status: {
     readonly Completed: "completed";
     readonly InProgress: "in_progress";
+    readonly Incomplete: "incomplete";
     readonly Failed: "failed";
     readonly Cancelled: "cancelled";
 };
@@ -16,9 +18,7 @@ export type ResponseObject = {
     createdAt: number;
     status: Status;
     model: string;
-    output: Array<{
-        [k: string]: any;
-    }>;
+    output: Array<ResponseOutputItem>;
     usage?: {
         [k: string]: any;
     } | undefined;

@@ -1,12 +1,47 @@
 # Changelog
 
+## 0.8.23 — Native Responses streaming and continuation identities
+
+### Highlights
+
+- Replaced the legacy custom Responses tool/reasoning event assumptions with the official output-item, reasoning-summary, and function-call-argument lifecycles.
+- Parallel function-call assembly now correlates each stable output-item `id` with its distinct continuation `call_id`, including interleaved argument deltas.
+- Response stream results retain the terminal full Responses object so callers can replay reasoning and function-call items in stateless continuations.
+- Responses request schemas now type flat function tools, named tool choice, reasoning items, function-call items, and multiple `function_call_output` items.
+
+### Tests
+
+- Added two-call interleaving coverage with distinct item/call IDs and complete terminal output.
+- Added a continuation contract containing reasoning, two function calls, and both function results.
+
+## 0.8.20 — Blockchain Manowar entrypoints and SVM relay cleanup
+
+### Highlights
+
+- Added the `@compose-market/sdk/blockchain` subpath for Manowar contract/program deployments, Solidity ABIs, Solana PDA helpers, Borsh account decoders, and typed Solana instruction builders.
+- EVM and SVM primitives are now transport-/client-agnostic. Third-party integrators can build against the same Manowar EVM/SVM entrypoints and RPC providers.
+- `@compose-market/sdk/chains` remains scoped to x402/facilitator chain discovery.
+- Manowar contract/program metadata now lives in the new /blockchain module and tested directly on our first-party apps. It is now available for third-party integrators and developers.
+- Solana Manowar builders now expose an explicit `rentPayer` account so client apps can keep product actors as network-agnostic owners while sponsoring PDA rent through their chosen Solana fee-payer flow.
+
+### Breaking Changes
+
+- Removed the failed legacy `sdk.svm.createAccount()` and `sdk.svm.approve()` methods and their public types. SVM remains a generic fee-payer relay surface with `sdk.svm.feePayer()` and `sdk.svm.relay()` only.
+- Removed the Solana `Agent.metadata` account field from the blockchain decoder/spec; rich metadata is represented by compact URI/hash pointers instead of primary account blobs.
+- Solana identity/market instruction builders now require `rentPayer` for PDA-creating instructions.
+
+### Tests
+
+- Added regression coverage to prevent `/api/svm/account`, `/api/svm/approve`, `SvmCreateAccount*`, or `SvmApprove*` from returning to the SDK.
+- Added blockchain spec/test coverage for rent-payer account order, compact Agent decoding, and shared TypeScript/Rust OpenAPI parity.
+
 ## 0.8.0 — Package restructuring, tool events, channels OpenAPI, x402 skill
 
 ### Highlights
 
 - Eliminated duplicated code between SDK and core: `http.ts`, `storage.ts`, `streaming/budget.ts`, `streaming/receipt.ts` are now thin re-exports from `@compose-market/core`. The SDK no longer ships its own copies of `HttpClient`, `extractSessionBudgetFromResponse`, `decodeReceiptHeader`, `extractReceiptFromResponse`, `parseReceiptEvent`, `createMemoryStorage`, `resolveStorage`, or `buildTokenStorageKey`.
 - Consolidated base wire types: `ErrorCode`, `PaymentRequired`, `PaymentPayload`, `Receipt`, `SessionBudgetSnapshot`, `SessionEvent`, `Alert`, and all other shared types are now re-exported from `@compose-market/core` instead of re-declared in the SDK.
-- Added `tools` module with readable, productized tool event types: `ModelToolEvent`, `ConnectorToolEvent`, `AgentToolEvent`, `SearchToolEvent`, `CatalogToolEvent`, plus `parseToolEvent()` helper for parsing `tool_start`/`tool_end` SSE events.
+- Added `tools` module with readable, productized tool event types: `ModelToolEvent`, `ConnectorToolEvent`, `ToolEvent`, `SearchToolEvent`, `CatalogToolEvent`, plus `parseToolEvent()` helper for parsing `tool_start`/`tool_end` SSE events.
 - Added `commands` types re-export from core: `Command`, `NativeAction`, `GoalState`, `PlanState`, `TaskRecord`, `ActionResult`, etc.
 - Added `msm` types re-export from core: `Mode`, `Scope`, `Stage`, `Classification`, `Snapshot`, `Route`, `Action`, `Transition`, `Observation`, etc.
 - Created `channels.openapi.yaml` — 5th Speakeasy source covering the channels service (WhatsApp, Telegram, Slack, Discord linking/status/disconnect).
@@ -265,7 +300,7 @@ Runtime streams + unified tool-call broadcasting. Enables web/ to consume agent 
 - **`sdk.agent.stream({ agentWallet, message, threadId, userAddress, ... })`** — typed iterator over the Compose agent runtime SSE vocabulary (`text-delta`, `thinking-start`, `thinking-end`, `tool-start`, `tool-end`, `error`, `done`). `final()` returns `{ text, toolCalls, requestId, receipt, budget, sessionInvalidReason }`.
 - **`sdk.workflow.stream({ workflowWallet, message, threadId, userAddress, ... })`** and **`sdk.workflow.stop(...)`** — typed iterator over the workflow runtime vocabulary (`start`, `step`, `agent`, `progress`, `tool-start`, `tool-end`, `result`, `complete`, `error`, `done`). `final()` returns `{ text, structuredOutput, toolCalls, requestId, receipt, budget, sessionInvalidReason }`.
 - **Unified tool-call events** — `sdk.events.on("toolCallStart", ...)` and `on("toolCallEnd", ...)` fire for chat-completions, responses, agent, and workflow streams alike. Each event carries `source: "chat" | "responses" | "agent" | "workflow"` so UI strips can react uniformly.
-- **Responses API tool-call aggregation** — `ResponsesStreamFinalResult.toolCalls` now carries an assembled `[{ id, name, arguments }]` array reconstructed from `response.tool_call` and `response.tool_call.delta` frames.
+- **Responses API tool-call aggregation** — `ResponsesStreamFinalResult.toolCalls` carries assembled function calls reconstructed from the Responses output-item and function-call-argument lifecycle.
 - **Lifecycle events** — `sdk.events.agentStreamStart` / `agentStreamEnd` / `workflowStreamStart` / `workflowStreamEnd` fire around each runtime stream.
 - **`baseUrl` constructor option** — defaults to `api.<host>/agent/${wallet}`; set explicitly for staging/custom runtimes.
 
@@ -290,7 +325,7 @@ Live session state surfaces all the way to the caller. First-party parity milest
 - **Live session budget on every response.** `Completion<T>` grows `budget` and `sessionInvalidReason` fields sourced from the `x-session-budget-*` / `x-session-invalid` response headers. No more side-channel fetches to `/api/session` to render a session indicator.
 - **SSE session events resource.** `sdk.session.subscribe({ signal })` streams `session-active` / `session-expired` frames from `/api/session/events`. Auto-reconnects with jittered backoff. Wallet context defaults to `sdk.wallets.current()`.
 - **Persistent token storage.** New `storage` + `tokenScope` constructor options. Browsers auto-use `localStorage`; Node callers pass an explicit adapter. Tokens are keyed by `(address, chainId)` so multi-wallet devices never collide. A fresh `ComposeSDK` instance with the same wallet re-hydrates the token without a network call.
-- **`keys.get` / `keys.revoke` now attach `x-session-user-address` + `x-chain-id`.** Matches the canonical header contract the rest of the SDK uses.
+- **`keys.get` / `keys.revoke` now attach `x-session-user-address` + `x-network-id`.** Matches the canonical header contract the rest of the SDK uses.
 - **Single source of truth for version.** `sdk.version` reads from `package.json` via a build-time generated `src/version.ts`. No more duplicated constants anywhere.
 - **`userAddress` is the canonical field name** across the SDK (was `walletAddress` in internal types); aligns with the header `x-session-user-address` and the Compose Market backend.
 
@@ -316,7 +351,7 @@ First production-shaped release. Full rewrite from the 0.1.x typed-fetch prototy
 
 ### Highlights
 
-- **Modular architecture** — dedicated resource classes (`KeysResource`, `ModelsResource`, `InferenceResource`, `X402Resource`, `WebhooksResource`) over a shared `HttpClient` with lazy request execution (no double-fire when a caller does both `await` and `.asResponse()`).
+- **Modular architecture** — dedicated resource classes (`KeysResource`, `Models`, `Inference`, `X402`, `WebhooksResource`) over a shared `HttpClient` with lazy request execution (no double-fire when a caller does both `await` and `.asResponse()`).
 - **Streaming** — `AsyncIterable<ChatCompletionChunk>` and `AsyncIterable<ResponseStreamEvent>` with `.final()` for reassembled chat completions, tool-call deltas, and reasoning deltas.
 - **Typed cost receipts** — every billable call returns `{ data, receipt, requestId, response }`; streams emit a terminal `event: receipt` frame; non-streaming calls carry `X-Receipt` header + `receipt` JSON field.
 - **Canonical Compose model card** — `sdk.models.list()` returns the flat Compose-native shape `{ modelId, name, provider, type, contextWindow, pricing, ... }` exactly as served by `api.compose.market`. `sdk.models.search()` adds cursor pagination with modality/provider/price/context filters over the full ~45k catalog.

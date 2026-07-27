@@ -28,7 +28,7 @@ export function x402ChainsList(
   options?: RequestOptions,
 ): APIPromise<
   Result<
-    models.FacilitatorChainsResponse,
+    models.FacilitatorNetworksResponse,
     | SDKError
     | ResponseValidationError
     | ConnectionError
@@ -51,7 +51,7 @@ async function $do(
 ): Promise<
   [
     Result<
-      models.FacilitatorChainsResponse,
+      models.FacilitatorNetworksResponse,
       | SDKError
       | ResponseValidationError
       | ConnectionError
@@ -116,7 +116,7 @@ async function $do(
   const response = doResult.value;
 
   const [result] = await M.match<
-    models.FacilitatorChainsResponse,
+    models.FacilitatorNetworksResponse,
     | SDKError
     | ResponseValidationError
     | ConnectionError
@@ -126,7 +126,7 @@ async function $do(
     | UnexpectedClientError
     | SDKValidationError
   >(
-    M.json(200, models.FacilitatorChainsResponse$inboundSchema),
+    M.json(200, models.FacilitatorNetworksResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
   )(response, req);

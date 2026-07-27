@@ -90,7 +90,7 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "application/json",
-    "x-chain-id": encodeSimple("x-chain-id", payload["x-chain-id"], {
+    "x-network-id": encodeSimple("x-network-id", payload["x-network-id"], {
       explode: false,
       charEncoding: "none",
     }),
