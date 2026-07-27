@@ -1,21 +1,22 @@
 import type { HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import type {
     ActiveSessionMetadata,
-    ComposeKeyCreateResponse,
-    ComposeKeyPurpose,
-    ComposeKeyRecord,
+    KeyCreateResponse,
+    KeyPurpose,
+    KeyRecord,
 } from "../types/index.js";
 import { BadRequestError } from "../errors.js";
 
 export interface KeyCreateParams {
-    purpose: ComposeKeyPurpose;
+    purpose: KeyPurpose;
     /** Decimal USD amount, serialized exactly to 6-decimal USDC atomic units. */
     budgetUsd?: string;
     /** 6-decimal USDC atomic amount. Must be a base-10 integer string. */
     budgetWei?: string;
     durationHours?: number;
     expiresAt?: number;
-    chainId?: number;
+    network?: NetworkId;
     name?: string;
 }
 
@@ -98,33 +99,33 @@ export class KeysResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: {
-            getWallet(): { address: string; chainId: number };
-            getWalletMaybe(): { address: string | null; chainId: number | null };
+            getWallet(): { address: string; network: NetworkId };
+            getWalletMaybe(): { address: string | null; network: NetworkId | null };
             setToken(token: string): void;
             getToken(): string | null;
             clearToken(): void;
         },
-    ) {}
+    ) { }
 
-    async create(input: KeyCreateParams): Promise<ComposeKeyCreateResponse> {
+    async create(input: KeyCreateParams): Promise<KeyCreateResponse> {
         const wallet = this.ctx.getWallet();
-        const chainId = input.chainId ?? wallet.chainId;
+        const network = input.network ?? wallet.network;
 
         const body = {
             budgetLimit: toBudgetWei(input),
             expiresAt: resolveExpiresAt(input),
-            chainId,
+            network,
             purpose: input.purpose,
             ...(input.name ? { name: input.name } : {}),
         };
 
-        const response = await this.client.request<ComposeKeyCreateResponse>({
+        const response = await this.client.request<KeyCreateResponse>({
             method: "POST",
             path: "/api/keys",
             body,
             headers: {
                 userAddress: wallet.address,
-                chainId,
+                network,
             },
         });
 
@@ -134,15 +135,15 @@ export class KeysResource {
         return response;
     }
 
-    async getActive(input: { chainId?: number } = {}): Promise<ActiveSessionMetadata> {
+    async getActive(input: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
         const wallet = this.ctx.getWallet();
-        const chainId = input.chainId ?? wallet.chainId;
+        const network = input.network ?? wallet.network;
         const response = await this.client.request<ActiveSessionMetadata>({
             method: "GET",
             path: "/api/session",
             headers: {
                 userAddress: wallet.address,
-                chainId,
+                network: network ?? undefined,
             },
         });
         if (typeof response.token === "string" && response.token.length > 0) {
@@ -151,14 +152,14 @@ export class KeysResource {
         return response;
     }
 
-    async list(): Promise<ComposeKeyRecord[]> {
+    async list(): Promise<KeyRecord[]> {
         const wallet = this.ctx.getWallet();
-        const result = await this.client.request<{ keys: ComposeKeyRecord[] }>({
+        const result = await this.client.request<{ keys: KeyRecord[] }>({
             method: "GET",
             path: "/api/keys",
             headers: {
                 userAddress: wallet.address,
-                chainId: wallet.chainId,
+                network: wallet.network,
             },
         });
         return result.keys;
@@ -170,21 +171,21 @@ export class KeysResource {
      * The server authorises based on JWT-owner matching the key's owner, so
      * any live token for the same wallet is sufficient.
      */
-    async get(keyId: string): Promise<ComposeKeyRecord> {
+    async get(keyId: string): Promise<KeyRecord> {
         const token = this.ctx.getToken();
         if (!token) {
             throw new BadRequestError({
-                message: "keys.get() requires a Compose Key token. Call keys.use(token) first or pass composeKey via options.",
+                message: "keys.get() requires a Compose Key token. Call keys.use(token) first or pass key via options.",
             });
         }
         const wallet = this.ctx.getWalletMaybe();
-        return this.client.request<ComposeKeyRecord>({
+        return this.client.request<KeyRecord>({
             method: "GET",
             path: `/api/keys/${encodeURIComponent(keyId)}`,
             headers: {
-                composeKey: token,
+                key: token,
                 userAddress: wallet.address ?? undefined,
-                chainId: wallet.chainId ?? undefined,
+                network: wallet.network ?? undefined,
             },
         });
     }
@@ -199,7 +200,7 @@ export class KeysResource {
         const token = this.ctx.getToken();
         if (!token) {
             throw new BadRequestError({
-                message: "keys.revoke() requires a Compose Key token. Call keys.use(token) first or pass composeKey via options.",
+                message: "keys.revoke() requires a Compose Key token. Call keys.use(token) first or pass key via options.",
             });
         }
         const wallet = this.ctx.getWalletMaybe();
@@ -207,9 +208,9 @@ export class KeysResource {
             method: "DELETE",
             path: `/api/keys/${encodeURIComponent(keyId)}`,
             headers: {
-                composeKey: token,
+                key: token,
                 userAddress: wallet.address ?? undefined,
-                chainId: wallet.chainId ?? undefined,
+                network: wallet.network ?? undefined,
             },
             doNotRetry: true,
         });

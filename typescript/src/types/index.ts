@@ -7,6 +7,63 @@
  * authoritative and this file is the one that needs updating.
  */
 
+import type {
+    AgentApprovalRequest,
+    AgentStreamRequest,
+    SessionInvalidReason,
+    ToolDefinition,
+    WorkflowStreamRequest,
+} from "@compose-market/core/types";
+import type { NetworkId } from "../chains/index.js";
+
+export type {
+    Receipt,
+    Bill,
+    CumulativeBill,
+    Fees,
+    LineItem,
+    ListResponse,
+    SessionBudgetSnapshot,
+    SessionInvalidReason,
+    AgentApprovalRequest,
+    AgentApprovalResponse,
+    ArtifactCreatedEvent,
+    ChildEvent,
+    ConclaveEvent,
+    EventDisplay,
+    AgentRouteEvent,
+    AgentRuntimeEvent,
+    PlanEvent,
+    PlanTaskEvent,
+    ProposalApproval,
+    ProposalParticipant,
+    ProposalRecord,
+    ProposalSnapshot,
+    ProposalState,
+    ProposalTask,
+    AgentStreamRequest,
+    ToolEvent,
+    TraceEvent,
+    Attachment,
+    AttachmentInput,
+    AttachmentKind,
+    PlanDecision,
+    ReasoningOptions,
+    ResponseFormat,
+    ResponseObject,
+    ResponseOutputItem,
+    ResponseStreamEvent,
+    ResponseStreamOptions,
+    ResponseUsage,
+    ResponsesCreateParams,
+    RuntimeAgentCard,
+    ModelArtifactRecord,
+    ToolChoice,
+    ToolDefinition,
+    WorkflowStreamRequest,
+} from "@compose-market/core/types";
+export type { AgentStreamControls } from "@compose-market/core/msm";
+
 // =============================================================================
 // Error envelope
 // =============================================================================
@@ -92,13 +149,13 @@ export interface X402PaymentRequest {
     url: string;
     body?: unknown;
     userAddress?: string | null;
-    chainId?: number | null;
+    network?: NetworkId | null;
     maxAmountWei?: string;
 }
 
 export type X402PaymentSigner = (request: X402PaymentRequest) => X402PaymentSignature | Promise<X402PaymentSignature>;
 
-export type PaymentMode = "auto" | "composeKey" | "x402";
+export type PaymentMode = "auto" | "key" | "x402";
 
 export interface SettleResponse {
     success: boolean;
@@ -128,23 +185,7 @@ export interface FacilitatorSupportedResponse {
     signers?: Record<string, string[]>;
 }
 
-export interface FacilitatorChain {
-    chainId: number;
-    name: string;
-    network: `eip155:${number}`;
-    shortName?: string;
-    isTestnet: boolean;
-    explorer?: string;
-    usdcAddress: `0x${string}`;
-    schemes: readonly ("exact" | "upto")[];
-    asset: "USDC";
-    decimals: 6;
-}
-
-export interface FacilitatorChainsResponse {
-    chains: FacilitatorChain[];
-    defaultChainId: number;
-}
+export type { FacilitatorChain, FacilitatorChainsResponse } from "../chains/index.js";
 
 // =============================================================================
 // x402 payment intents / metering
@@ -190,7 +231,7 @@ export interface PaymentPrepareInput {
     method: string;
     maxAmountWei?: string;
     meter?: MeteredInput;
-    composeRunId?: string;
+    runId?: string;
     idempotencyKey?: string;
 }
 
@@ -268,8 +309,8 @@ export interface FeedbackTarget {
 export interface FeedbackContext {
     requestId?: string;
     paymentIntentId?: string;
-    composeRunId?: string;
-    chainId?: number;
+    runId?: string;
+    network?: NetworkId;
     modelId?: string;
     provider?: string;
     agentWallet?: string;
@@ -340,24 +381,24 @@ export interface FeedbackSummary {
 // Compose Keys
 // =============================================================================
 
-export type ComposeKeyPurpose = "session" | "api";
+export type KeyPurpose = "session" | "api";
 
-export interface ComposeKeyCreateResponse {
+export interface KeyCreateResponse {
     keyId: string;
     token: string;
-    purpose: ComposeKeyPurpose;
+    purpose: KeyPurpose;
     budgetLimit: string;
     budgetUsed: string;
     budgetRemaining: string;
     createdAt: number;
     expiresAt: number;
-    chainId: number;
+    network: NetworkId;
     name?: string;
 }
 
-export interface ComposeKeyRecord {
+export interface KeyRecord {
     keyId: string;
-    purpose: ComposeKeyPurpose;
+    purpose: KeyPurpose;
     budgetLimit: string;
     budgetUsed: string;
     budgetReserved?: string;
@@ -367,7 +408,7 @@ export interface ComposeKeyRecord {
     revokedAt?: number;
     lastUsedAt?: number;
     name?: string;
-    chainId?: number;
+    network?: NetworkId;
 }
 
 export interface ActiveSessionMetadata {
@@ -380,7 +421,7 @@ export interface ActiveSessionMetadata {
     budgetLocked?: string;
     budgetRemaining?: string;
     expiresAt?: number;
-    chainId?: number;
+    network?: NetworkId;
     name?: string;
     status?: {
         isActive: boolean;
@@ -401,26 +442,6 @@ export interface ActiveSessionMetadata {
 // =============================================================================
 
 /**
- * Live session-budget snapshot parsed from `x-session-budget-*` response
- * headers. Every billable response carries these; the SDK surfaces them as
- * part of `Completion<T>` and as a typed `budget` event on the event
- * bus so UIs can update the session indicator without polling `/api/session`.
- */
-export interface SessionBudgetSnapshot {
-    limitWei: string | null;
-    usedWei: string | null;
-    lockedWei: string | null;
-    remainingWei: string | null;
-}
-
-export type SessionInvalidReason =
-    | "budget-depleted"
-    | "expired"
-    | "revoked"
-    | "chain-mismatch"
-    | (string & { readonly __brand?: "SessionInvalidReason" });
-
-/**
  * SSE-frame payload for `/api/session/events`. The server emits two named
  * events: `session-active` (live ledger heartbeat while the session is
  * healthy) and `session-expired` (terminal notification when the session has
@@ -429,7 +450,7 @@ export type SessionInvalidReason =
 export interface SessionActiveEvent {
     type: "session-active";
     userAddress: string;
-    chainId: number;
+    network: NetworkId;
     expiresAt?: number;
     budgetLimit?: string;
     budgetUsed?: string;
@@ -441,7 +462,7 @@ export interface SessionActiveEvent {
 export interface SessionExpiredEvent {
     type: "session-expired";
     userAddress: string;
-    chainId: number;
+    network: NetworkId;
     reason?: SessionInvalidReason;
     message?: string;
     action?: string;
@@ -452,7 +473,7 @@ export interface SessionExpiredEvent {
 export interface SessionLeaseEvent {
     type: "session-lease";
     userAddress: string;
-    chainId: number;
+    network: NetworkId;
     reason?: "lease-expired" | (string & { readonly __brand?: "SessionLeaseReason" });
     message?: string;
     leaseMs?: number;
@@ -462,75 +483,20 @@ export interface SessionLeaseEvent {
 
 export type SessionEvent = SessionActiveEvent | SessionExpiredEvent | SessionLeaseEvent;
 
-export interface ComposeAlert {
+export interface Alert {
     type: "compose.alert";
     code: string;
     severity: "info" | "warning" | "error";
     source: string;
-    scope: "session" | "agent" | "model" | "workflow" | "api" | (string & { readonly __brand?: "ComposeAlertScope" });
+    scope: "session" | "agent" | "model" | "workflow" | "api" | (string & { readonly __brand?: "AlertScope" });
     title?: string;
     message: string;
     userAddress?: string | null;
-    chainId?: number | null;
+    network?: NetworkId | null;
     timestamp?: number;
     metadata?: Record<string, unknown>;
     leaseMs?: number;
     retryAfterMs?: number;
-}
-
-// =============================================================================
-// Receipts
-// =============================================================================
-
-export interface ReceiptLineItem {
-    key: string;
-    unit: string;
-    quantity: number;
-    unitPriceUsd: number;
-    amountWei: string;
-}
-
-export interface ReceiptFees {
-    total: {
-        percent: string;
-        amount: string;
-    };
-    distribution: Record<string, string>;
-}
-
-export interface ReceiptBill {
-    agent: string;
-    agentWallet?: string;
-    depth: number;
-    model?: string;
-    tokens: Record<string, number>;
-    tools: string[];
-    total: string;
-    duration: string;
-    txId?: string;
-    fees: ReceiptFees;
-    children?: ReceiptBill[];
-}
-
-export interface ReceiptCumulative {
-    totalAmountWei: string;
-    providerAmountWei?: string;
-    platformFeeWei?: string;
-    receiptCount: number;
-}
-
-export interface Receipt {
-    user?: string;
-    runId?: string;
-    duration?: string;
-    bills?: ReceiptBill[];
-}
-
-export interface ReceiptListResponse {
-    userAddress: string;
-    chainId: number;
-    cumulative: ReceiptCumulative;
-    receipts: Receipt[];
 }
 
 // =============================================================================
@@ -724,263 +690,20 @@ export interface FrameworksResponse {
 }
 
 // =============================================================================
-// Inference — Shared Responses Inputs
-// =============================================================================
-
-export type AttachmentKind =
-    | "image"
-    | "audio"
-    | "video"
-    | "pdf"
-    | "file"
-    | "text"
-    | "json"
-    | "url";
-
-export interface Attachment {
-    type?: AttachmentKind | (string & { readonly __brand?: "AttachmentKind" });
-    url?: string;
-    uri?: string;
-    data?: string;
-    base64?: string;
-    mimeType?: string;
-    mime_type?: string;
-    contentType?: string;
-    content_type?: string;
-    name?: string;
-    filename?: string;
-    text?: string;
-    content?: string;
-    detail?: "auto" | "low" | "high";
-    metadata?: Record<string, unknown>;
-    [key: string]: unknown;
-}
-
-export type AttachmentInput = Attachment | string;
-
-export interface ToolDefinition {
-    type: "function";
-    function: {
-        name: string;
-        description?: string;
-        parameters?: Record<string, unknown>;
-        strict?: boolean;
-    };
-}
-
-export type ToolChoice =
-    | "none"
-    | "auto"
-    | "required"
-    | { type: "function"; function: { name: string } };
-
-export interface ResponseFormat {
-    type: "text" | "json_object" | "json_schema";
-    json_schema?: {
-        name?: string;
-        schema?: Record<string, unknown>;
-        strict?: boolean;
-        [key: string]: unknown;
-    };
-    [key: string]: unknown;
-}
-
-export interface StreamOptions {
-    include_usage?: boolean;
-    include_obfuscation?: boolean;
-    [key: string]: unknown;
-}
-
-export interface ReasoningOptions {
-    effort?: string;
-    summary?: string;
-    [key: string]: unknown;
-}
-
-export interface OpenAIPassthroughParams {
-    frequency_penalty?: number;
-    include?: string[];
-    logit_bias?: Record<string, number>;
-    metadata?: Record<string, unknown>;
-    parallel_tool_calls?: boolean;
-    presence_penalty?: number;
-    prompt_cache_key?: string;
-    promptCacheKey?: string;
-    prompt_cache_retention?: string;
-    promptCacheRetention?: string;
-    reasoning?: ReasoningOptions;
-    reasoning_effort?: string;
-    reasoningEffort?: string;
-    response_format?: ResponseFormat;
-    seed?: number;
-    service_tier?: string;
-    store?: boolean;
-    stream_options?: StreamOptions;
-    text?: Record<string, unknown>;
-    textVerbosity?: string;
-    top_p?: number;
-    user?: string;
-    verbosity?: string;
-    custom_params?: Record<string, unknown>;
-}
-
-export interface ResponsesCreateParams extends OpenAIPassthroughParams {
-    model: string;
-    input: unknown;
-    attachments?: AttachmentInput[];
-    attachment?: AttachmentInput;
-    modalities?: Array<"text" | "image" | "audio" | "video" | "embedding">;
-    stream?: boolean;
-    instructions?: string;
-    previous_response_id?: string;
-    max_output_tokens?: number;
-    temperature?: number;
-    tools?: ToolDefinition[];
-    tool_choice?: ToolChoice;
-    n?: number;
-    size?: string;
-    quality?: string;
-    image_url?: string;
-    voice?: string;
-    language?: string;
-    speed?: number;
-    duration?: number;
-    aspect_ratio?: string;
-    resolution?: string;
-    [key: string]: unknown;
-}
-
-export interface ResponseObject {
-    id: string;
-    object: "response";
-    created_at: number;
-    status: "completed" | "in_progress" | "failed" | "cancelled";
-    model: string;
-    output: Array<Record<string, unknown>>;
-    usage?: {
-        input_tokens: number;
-        output_tokens: number;
-        total_tokens: number;
-    };
-    error?: { message: string; type?: string; code?: string };
-    previous_response_id?: string;
-    job_id?: string;
-    receipt?: Record<string, unknown>;
-}
-
-export interface ResponseOutputItem {
-    type: string;
-    role?: "assistant";
-    text?: string;
-    image_url?: string;
-    audio_url?: string;
-    video_url?: string;
-    embedding?: number[];
-    job_id?: string;
-    status?: string;
-    progress?: number;
-    mime_type?: string;
-    [key: string]: unknown;
-}
-
-// =============================================================================
 // Agent + Workflow runtime streams
 // =============================================================================
 
-/**
- * Events emitted by the Compose agent runtime on /agent/:wallet/stream.
- * Mirrors the runtime's native SSE vocabulary — no translation, no renaming.
- */
-export type AgentDisplayKind =
-    | "tool"
-    | "model"
-    | "connector"
-    | "agent"
-    | "search"
-    | "harness"
-    | "conclave"
-    | "route";
-
-export interface AgentEventDisplay {
-    kind: AgentDisplayKind;
-    id?: string;
-    name?: string;
-    target?: string;
-    summary?: string;
-    details?: Record<string, unknown>;
-}
-
-export type AgentHarnessPlanDecision = "approved" | "rejected" | "changes_requested";
-
-export type AgentArtifactKind =
-    | "image"
-    | "audio"
-    | "video"
-    | "embedding"
-    | "realtime"
-    | "file"
-    | "artifact";
-
-export interface AgentStreamCreateParams {
+export interface AgentStreamCreateParams extends AgentStreamRequest {
     agentWallet: string;
-    message: string;
-    threadId: string;
-    userAddress: string;
-    cloudPermissions?: unknown;
-    composeRunId?: string;
-    attachment?: AttachmentInput;
-    attachments?: AttachmentInput[];
 }
 
-export interface AgentStreamFinalResult {
-    text: string;
-    toolCalls: Array<{ toolName: string; displayName?: string; summary?: string; failed: boolean; error?: string; targetKind?: AgentDisplayKind; target?: string; display?: AgentEventDisplay }>;
-    requestId: string | null;
-    receipt: Receipt | null;
-    budget: SessionBudgetSnapshot | null;
-    sessionInvalidReason: SessionInvalidReason | null;
-}
-
-export interface AgentDecisionInput {
+export interface AgentDecisionInput extends AgentApprovalRequest {
     agentWallet: string;
     runId: string;
-    proposalId: string;
-    version: number;
-    decision: AgentHarnessPlanDecision;
-    approver?: string;
-    reason?: string;
-    feedback?: string;
 }
 
-export interface AgentDecisionResult {
-    ok?: boolean;
-    proposalId?: string;
-    version?: number;
-    state?: string;
-    decision?: AgentHarnessPlanDecision;
-    [key: string]: unknown;
-}
-
-export interface WorkflowStreamCreateParams {
+export interface WorkflowStreamCreateParams extends WorkflowStreamRequest {
     workflowWallet: string;
-    message: string;
-    threadId: string;
-    userAddress: string;
-    composeRunId?: string;
-    continuous?: boolean;
-    lastEventIndex?: number;
-    attachment?: AttachmentInput;
-    attachments?: AttachmentInput[];
-}
-
-export interface WorkflowStreamFinalResult {
-    text: string;
-    structuredOutput: unknown;
-    toolCalls: Array<{ toolName: string; summary?: string; failed: boolean; error?: string }>;
-    requestId: string | null;
-    receipt: Receipt | null;
-    budget: SessionBudgetSnapshot | null;
-    sessionInvalidReason: SessionInvalidReason | null;
 }
 
 // =============================================================================
@@ -989,7 +712,7 @@ export interface WorkflowStreamFinalResult {
 
 export interface LocalLinkCreateInput {
     userAddress?: string;
-    chainId?: number;
+    network?: NetworkId;
     agentWallet?: string;
     agentCardCid?: string;
     deviceId?: string;
@@ -1013,8 +736,8 @@ export interface LocalLinkRedeemInput {
 export interface LocalRedeemedContext {
     agentWallet: string;
     userAddress: string;
-    chainId: number;
-    composeKey: {
+    network: NetworkId;
+    key: {
         keyId: string;
         token: string;
         expiresAt: number;
@@ -1043,11 +766,11 @@ export interface LocalLinkRedeemResponse {
 export interface LocalDeploymentRegisterInput {
     agentWallet: string;
     userAddress?: string;
-    composeKeyId: string;
+    keyId: string;
     agentCardCid: string;
     localVersion: string;
     deployedAt: number;
-    chainId?: number;
+    network?: NetworkId;
 }
 
 export interface LocalDeploymentRecord {
@@ -1055,11 +778,11 @@ export interface LocalDeploymentRecord {
     deploymentId: string;
     agentWallet: string;
     userAddress: string;
-    composeKeyId: string;
+    keyId: string;
     agentCardCid: string;
     localVersion: string;
     deployedAt: number;
-    chainId: number;
+    network: NetworkId;
     registeredAt: number;
     updatedAt: number;
 }
@@ -1082,7 +805,7 @@ export interface LocalPeerSummary {
 
 export interface LocalNetworkUpsertInput {
     userAddress?: string;
-    chainId?: number;
+    network?: NetworkId;
     agentWallet?: string;
     deviceId?: string;
     peers: LocalPeerSummary[];
@@ -1091,18 +814,18 @@ export interface LocalNetworkUpsertInput {
 export interface LocalNetworkUpsertResponse {
     success: boolean;
     upserted: number;
-    chainId: number;
+    network: NetworkId;
 }
 
 export interface LocalNetworkPeersInput {
     userAddress?: string;
-    chainId?: number;
+    network?: NetworkId;
     agentWallet?: string;
 }
 
 export interface LocalNetworkPeersResponse {
     success: boolean;
-    chainId: number;
+    network: NetworkId;
     userAddress: string;
     peers: LocalPeerSummary[];
 }
@@ -1150,8 +873,8 @@ export interface LocalFilecoinPinSessionResponse extends LocalStorageSessionResp
 // =============================================================================
 
 export interface DispenserStatus {
-    chainId: number;
-    chainName: string;
+    network: NetworkId;
+    networkName: string;
     totalClaims: number;
     maxClaims: number;
     remainingClaims: number;
@@ -1165,7 +888,7 @@ export interface DispenserStatus {
 
 export interface DispenserClaimInput {
     address?: string;
-    chainId?: number;
+    network?: NetworkId;
 }
 
 export interface DispenserClaimResponse {
@@ -1173,8 +896,8 @@ export interface DispenserClaimResponse {
     txHash?: string;
     alreadyClaimed?: boolean;
     globalClaimStatus?: {
-        claimedOnChain?: number;
-        claimedOnChainName?: string;
+        claimedOnNetwork?: NetworkId;
+        claimedOnNetworkName?: string;
         claimedAt?: number;
     };
     error?: string;
@@ -1187,17 +910,19 @@ export interface DispenserStatusResponse {
     maxClaims: number;
 }
 
-export interface DispenserStatusByChainResponse {
+export interface DispenserStatusByNetworkResponse {
     available: boolean;
     reason?: string;
     status?: DispenserStatus;
 }
 
+export type DispenserStatusByChainResponse = DispenserStatusByNetworkResponse;
+
 export interface DispenserCheckResponse {
     address: string;
     hasClaimed: boolean;
-    claimedOnChain?: number;
-    claimedOnChainName?: string;
+    claimedOnNetwork?: NetworkId;
+    claimedOnNetworkName?: string;
     claimedAt?: number;
 }
 
@@ -1207,7 +932,7 @@ export interface DispenserCheckResponse {
 
 export interface SettlementStatusInput {
     userAddress?: string;
-    chainId?: number;
+    network?: NetworkId;
 }
 
 export interface SettlementBudgetInfo {
@@ -1216,7 +941,7 @@ export interface SettlementBudgetInfo {
     budgetLocked?: string | number;
     budgetRemaining?: string | number;
     expiresAt?: number;
-    chainId?: number;
+    network?: NetworkId;
     [key: string]: unknown;
 }
 
@@ -1482,7 +1207,7 @@ export interface DirectoryAgent {
     dnaHash: string;
     walletAddress: string;
     walletTimestamp?: number;
-    chain: number;
+    network: NetworkId;
     model: string;
     framework?: "manowar" | string;
     licensePrice: string;
@@ -1999,4 +1724,22 @@ export interface RealtimeSession {
     send(event: RealtimeClientEvent): void;
     readonly events: AsyncIterableIterator<RealtimeServerEvent>;
     close(): Promise<void>;
+}
+
+// =============================================================================
+// SVM fee-payer relay
+// =============================================================================
+
+export interface SvmFeePayerResponse {
+    feePayer: string;
+}
+
+export interface SvmRelayInput {
+    unsignedTransaction: string;
+    network: NetworkId;
+}
+
+export interface SvmRelayResponse {
+    signature: string;
+    confirmed: boolean;
 }

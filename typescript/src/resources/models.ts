@@ -15,7 +15,7 @@ import type {
 } from "../types/index.js";
 
 export class ModelModalitiesResource {
-    constructor(private readonly client: HttpClient) {}
+    constructor(private readonly client: HttpClient) { }
 
     /**
      * Canonical modality catalog derived from the model registry source of
@@ -56,7 +56,7 @@ export class ModelModalitiesResource {
     }
 }
 
-export class ModelsResource {
+export class Models {
     readonly modalities: ModelModalitiesResource;
 
     constructor(private readonly client: HttpClient) {

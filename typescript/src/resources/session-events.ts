@@ -1,7 +1,7 @@
 /**
  * Session-events SSE resource.
  *
- * Subscribes to `/api/session/events?userAddress=<address>&chainId=<chainId>`
+ * Subscribes to `/api/session/events?userAddress=<address>&network=<network>`
  * and yields typed `session-active` / `session-expired` events as they arrive.
  *
  * Each event is additionally dispatched to the SDK event bus so application
@@ -14,21 +14,22 @@
  * provided `AbortSignal`.
  */
 
-import type { ComposeEventBus } from "../events.js";
+import type { EventBus } from "../events.js";
 import type { HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import type {
-    ComposeAlert,
+    Alert,
     SessionActiveEvent,
     SessionEvent,
     SessionExpiredEvent,
     SessionLeaseEvent,
 } from "../types/index.js";
 import { Error as SdkError } from "../errors.js";
-import { parseSSEStream, type SSEFrame } from "../streaming/sse.js";
+import { parseSSEStream, type SSEFrame } from "@compose-market/core/transport";
 
 export interface SessionEventsOptions {
     userAddress: string;
-    chainId: number;
+    network: NetworkId;
     signal?: AbortSignal;
     /** Max delay between reconnect attempts, in milliseconds. Default 10_000. */
     reconnectMaxDelayMs?: number;
@@ -62,15 +63,15 @@ interface Hub {
  * Drive a raw SSE subscription to `/api/session/events` and yield one event
  * at a time. The generator terminates only when the caller aborts the signal
  * or when a terminal `session-expired` event is emitted for the requested
- * `(userAddress, chainId)` tuple (a terminal signal from the server side).
+ * `(userAddress, network)` tuple (a terminal signal from the server side).
  */
 export class SessionEventsResource {
     private readonly hubs = new Map<string, Hub>();
 
     constructor(
         private readonly client: HttpClient,
-        private readonly events: ComposeEventBus,
-    ) {}
+        private readonly events: EventBus,
+    ) { }
 
     subscribe(opts: SessionEventsOptions): AsyncIterable<SessionEvent> {
         const self = this;
@@ -129,7 +130,7 @@ export class SessionEventsResource {
     }
 
     private key(opts: SessionEventsOptions): string {
-        return `${opts.userAddress.toLowerCase()}:${opts.chainId}`;
+        return `${opts.userAddress.toLowerCase()}:${opts.network}`;
     }
 
     private start(key: string, opts: SessionEventsOptions): Hub {
@@ -255,7 +256,7 @@ export class SessionEventsResource {
                         path: "/api/session/events",
                         query: {
                             userAddress: opts.userAddress,
-                            chainId: opts.chainId,
+                            network: opts.network,
                         },
                         signal: request.signal,
                         expectStream: true,
@@ -374,7 +375,7 @@ function parseSessionEventFrame(frame: SSEFrame): SessionEvent | null {
             return {
                 type: "session-active",
                 userAddress: String(data.userAddress ?? ""),
-                chainId: Number(data.chainId ?? 0),
+                network: String(data.network ?? "") as NetworkId,
                 expiresAt: typeof data.expiresAt === "number" ? data.expiresAt : undefined,
                 budgetLimit: coerceWeiString(data.budgetLimit),
                 budgetUsed: coerceWeiString(data.budgetUsed),
@@ -393,7 +394,7 @@ function parseSessionEventFrame(frame: SSEFrame): SessionEvent | null {
             return {
                 type: "session-expired",
                 userAddress: String(data.userAddress ?? ""),
-                chainId: Number(data.chainId ?? 0),
+                network: String(data.network ?? "") as NetworkId,
                 reason: typeof data.reason === "string" ? data.reason : undefined,
                 message: typeof data.message === "string" ? data.message : undefined,
                 action: typeof data.action === "string" ? data.action : undefined,
@@ -411,7 +412,7 @@ function parseSessionEventFrame(frame: SSEFrame): SessionEvent | null {
             return {
                 type: "session-lease",
                 userAddress: String(data.userAddress ?? ""),
-                chainId: Number(data.chainId ?? 0),
+                network: String(data.network ?? "") as NetworkId,
                 reason: typeof data.reason === "string" ? data.reason as SessionLeaseEvent["reason"] : undefined,
                 message: typeof data.message === "string" ? data.message : undefined,
                 leaseMs: typeof data.leaseMs === "number" ? data.leaseMs : undefined,
@@ -426,7 +427,7 @@ function parseSessionEventFrame(frame: SSEFrame): SessionEvent | null {
     return null;
 }
 
-function parseAlertFrame(frame: SSEFrame): ComposeAlert | null {
+function parseAlertFrame(frame: SSEFrame): Alert | null {
     if (frame.event !== "compose.alert") return null;
 
     try {
@@ -438,11 +439,11 @@ function parseAlertFrame(frame: SSEFrame): ComposeAlert | null {
             code: typeof data.code === "string" ? data.code : "compose_alert",
             severity,
             source: typeof data.source === "string" ? data.source : "api",
-            scope: typeof data.scope === "string" ? data.scope as ComposeAlert["scope"] : "api",
+            scope: typeof data.scope === "string" ? data.scope as Alert["scope"] : "api",
             title: typeof data.title === "string" ? data.title : undefined,
             message,
             userAddress: typeof data.userAddress === "string" ? data.userAddress : undefined,
-            chainId: typeof data.chainId === "number" ? data.chainId : undefined,
+            network: typeof data.network === "string" ? data.network as NetworkId : undefined,
             timestamp: typeof data.timestamp === "number" ? data.timestamp : undefined,
             metadata: isRecord(data.metadata) ? data.metadata : undefined,
             leaseMs: typeof data.leaseMs === "number" ? data.leaseMs : undefined,

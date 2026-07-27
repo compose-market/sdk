@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     FeedbackContext,
@@ -25,7 +26,7 @@ function assertTarget(target: FeedbackTarget): FeedbackTarget {
     return { type: target.type, id: target.id.trim() };
 }
 
-function mergeContext(input: FeedbackSubmitInput, wallet: { chainId: number | null }): FeedbackSubmitInput {
+function mergeContext(input: FeedbackSubmitInput, wallet: { network: NetworkId | null }): FeedbackSubmitInput {
     const context: FeedbackContext = {
         ...(input.context ?? {}),
         sdk: {
@@ -35,8 +36,8 @@ function mergeContext(input: FeedbackSubmitInput, wallet: { chainId: number | nu
         },
     };
 
-    if (context.chainId === undefined && wallet.chainId !== null) {
-        context.chainId = wallet.chainId;
+    if (context.network === undefined && wallet.network !== null) {
+        context.network = wallet.network;
     }
 
     return {
@@ -50,7 +51,7 @@ export class FeedbackResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: {
-            getWalletMaybe(): { address: string | null; chainId: number | null };
+            getWalletMaybe(): { address: string | null; network: NetworkId | null };
             getTokenMaybe(): string | null;
         },
     ) { }
@@ -60,7 +61,7 @@ export class FeedbackResource {
      *
      * The SDK attaches the current Compose Key when present. Without a key it
      * still sends the attached wallet headers, so the API can distinguish
-     * compose-key, wallet-header, and anonymous feedback.
+     * key, wallet-header, and anonymous feedback.
      */
     submit(input: FeedbackSubmitInput): APIPromise<FeedbackSubmitResponse> {
         const wallet = this.ctx.getWalletMaybe();
@@ -72,9 +73,9 @@ export class FeedbackResource {
             path: "/v1/feedback",
             body,
             headers: {
-                composeKey: token ?? undefined,
+                key: token ?? undefined,
                 userAddress: wallet.address ?? undefined,
-                chainId: wallet.chainId ?? undefined,
+                network: wallet.network ?? undefined,
             },
         });
     }

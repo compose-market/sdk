@@ -2,7 +2,7 @@
  * `@compose-market/sdk` — Official SDK for Compose Market.
  *
  * Exposes the canonical header contract (`Authorization: Bearer compose-<jwt>`,
- * `x-session-user-address`, `x-chain-id`) that powers Compose's first-party
+ * `x-session-user-address`, `x-network-id`) that powers Compose's first-party
  * apps (web/, mesh/) and lets any third-party integrator embed:
  *
  *   - Compose Key lifecycle (create / list / get / revoke, session metadata)
@@ -49,14 +49,14 @@ import {
     type RetryPolicy,
 } from "./http.js";
 import { KeysResource } from "./resources/keys.js";
-import { ModelsResource } from "./resources/models.js";
-import { InferenceResource } from "./resources/inference.js";
-import { X402Resource } from "./resources/x402.js";
+import { Models } from "./resources/models.js";
+import { Inference } from "./resources/inference.js";
+import { X402 } from "./resources/x402.js";
 import { WebhooksResource } from "./resources/webhooks.js";
 import { SessionEventsResource, type SessionEventsOptions } from "./resources/session-events.js";
-import { AgentResource } from "./resources/agent.js";
+import { Agent } from "./resources/agent.js";
 import { WorkflowResource } from "./resources/workflow.js";
-import { MemoryResource } from "./resources/memory.js";
+import { Memory } from "./resources/memory.js";
 import { FeedbackResource } from "./resources/feedback.js";
 import { DirectoryResource } from "./resources/directory.js";
 import { SystemResource } from "./resources/system.js";
@@ -65,22 +65,25 @@ import { DispenserResource } from "./resources/dispenser.js";
 import { SettlementResource } from "./resources/settlement.js";
 import { PermissionsResource } from "./resources/permissions.js";
 import { AccountsResource } from "./resources/accounts.js";
-import { ChannelsResource } from "./resources/channels.js";
-import { ReceiptsResource } from "./resources/receipts.js";
+import { Channels } from "./resources/channels.js";
+import { Receipts } from "./resources/receipts.js";
+import { Analytics } from "./resources/analytics.js";
+import { SvmResource } from "./resources/svm.js";
 import { instrumentBillableResponse } from "./resources/instrumentation.js";
 import { encodePaymentSignature } from "./resources/x402.js";
 import { BadRequestError } from "./errors.js";
-import { createEventBus, type ComposeEventBus, type ComposeEventName, type ComposeEventListener } from "./events.js";
+import { createEventBus, type EventBus, type EventName, type EventListener } from "./events.js";
 import {
     resolveStorage,
     createMemoryStorage,
     buildTokenStorageKey,
     DEFAULT_TOKEN_SCOPE,
-    type ComposeStorage,
+    type Storage,
 } from "./storage.js";
 import { SDK_VERSION } from "./version.js";
 import type { X402PaymentSigner } from "./types/index.js";
 import type { CallOptions } from "./resources/inference.js";
+import type { NetworkId } from "./chains/index.js";
 
 export * from "./types/index.js";
 export * from "./errors.js";
@@ -94,34 +97,26 @@ export type {
 export type {
     CallOptions,
     Completion,
-    ResponsesStreamFinalResult,
-    StreamIterator,
     InferenceContext,
 } from "./resources/inference.js";
 export type {
-    ComposeWebhookEvent,
+    WebhookEvent,
     VerifyWebhookInput,
 } from "./resources/webhooks.js";
 export type {
     BudgetEvent,
-    ComposeEventBus,
-    ComposeEventListener,
-    ComposeEventMap,
-    ComposeEventName,
+    EventBus,
+    EventListener,
+    EventMap,
+    EventName,
     ReceiptEvent,
     SessionInvalidEvent,
-    ToolCallLifecycleEvent,
-    ChildAgentLifecycleEvent,
-    AgentArtifactEvent,
-    AgentHarnessPlanEvent,
-    AgentStreamLifecycleEvent,
-    WorkflowStreamLifecycleEvent,
 } from "./events.js";
-export type { ComposeStorage } from "./storage.js";
+export type { Storage } from "./storage.js";
 export type { SessionEventsOptions } from "./resources/session-events.js";
-export type { AgentResource, RunEvent } from "./resources/agent.js";
+export type { Agent } from "./resources/agent.js";
 export type { WorkflowEvent, WorkflowResource } from "./resources/workflow.js";
-export type { MemoryResource } from "./resources/memory.js";
+export type { Memory } from "./resources/memory.js";
 export type { FeedbackResource } from "./resources/feedback.js";
 export type { DirectoryResource } from "./resources/directory.js";
 export type { SystemResource } from "./resources/system.js";
@@ -130,10 +125,13 @@ export type { DispenserResource } from "./resources/dispenser.js";
 export type { SettlementResource } from "./resources/settlement.js";
 export type { PermissionsResource } from "./resources/permissions.js";
 export type { AccountsResource } from "./resources/accounts.js";
-export type { ChannelsResource } from "./resources/channels.js";
-export type { ReceiptsResource, ReceiptListOptions } from "./resources/receipts.js";
+export type { Channels } from "./resources/channels.js";
+export type { Receipts, ReceiptListOptions } from "./resources/receipts.js";
+export type { Analytics } from "./resources/analytics.js";
+export type * as InferenceAnalytics from "@compose-market/core/analytics/inference";
+export * as chains from "./chains/index.js";
 
-export { decodeReceiptHeader, extractReceiptFromResponse, parseReceiptEvent } from "./streaming/receipt.js";
+export { decodeReceiptHeader, extractReceiptFromResponse, parseReceiptEvent } from "@compose-market/core/sse/receipt";
 export { parseSSEStream, parse, format, named, done } from "@compose-market/core/transport";
 export type { Frame, SSEFrame } from "@compose-market/core/transport";
 export {
@@ -161,7 +159,15 @@ export type {
     ActivityStatus,
     ActivityTarget,
 } from "@compose-market/core/activity";
-export { extractSessionBudgetFromResponse } from "./streaming/budget.js";
+export { extractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
+export { streamEvents, createRunProjection, reduceRunProjection } from "@compose-market/core/sse/stream";
+export type {
+    RunEvent,
+    RunProjection,
+    RunToolCall,
+    StreamOptions,
+    StreamResult,
+} from "@compose-market/core/sse/stream";
 export {
     createPrivateKeyX402EvmSigner,
     createPrivateKeyX402EvmWallet,
@@ -188,21 +194,21 @@ export interface ComposeSDKOptions {
      */
     userAddress?: string;
     /**
-     * Chain id. Must be one of the facilitator-configured chains. Call
-     * `sdk.x402.facilitator.chains()` to enumerate supported chains + USDC
-     * contracts at runtime.
+     * CAIP-2 network identifier (e.g. `"eip155:43113"`).
+     * Required for Compose Key creation, session lookup, and payment routing.
+     * When a Compose Key is present, its JWT `payload.network` takes precedence.
      */
-    chainId?: number;
+    network?: NetworkId;
     /**
      * A previously-issued Compose Key JWT. The SDK stores this in-memory and
      * attaches it as `Authorization: Bearer compose-<jwt>` on every call.
      *
      * When a `storage` adapter is present, the token is also persisted under
-     * the scoped key `<tokenScope>:<address>:<chainId>` so that it survives
-     * page reloads. If `composeKey` is omitted at construction, the SDK
+     * the scoped key `<tokenScope>:<address>:<network>` so that it survives
+     * page reloads. If `key` is omitted at construction, the SDK
      * attempts to hydrate from storage.
      */
-    composeKey?: string;
+    key?: string;
     /** Default timeout for each HTTP call, in milliseconds. Default 60_000. */
     timeoutMs?: number;
     /** Retry policy applied to transient errors (5xx, 429, network). */
@@ -221,10 +227,10 @@ export interface ComposeSDKOptions {
      * browsers/Workers. Pass an explicit adapter on Node/server runtimes if
      * you want the session token to survive process restarts.
      */
-    storage?: ComposeStorage;
+    storage?: Storage;
     /**
      * Namespace prefix for persisted tokens. The full key shape is
-     * `<tokenScope>:<lower-address>:<chainId>`. Defaults to
+     * `<tokenScope>:<lower-address>:<network>`. Defaults to
      * `compose.sdk.token`. Bump this only if you need to invalidate every
      * persisted token at once (e.g. after a breaking server auth change).
      */
@@ -257,7 +263,7 @@ function channelHeaders(headers: Record<string, string> | undefined): Record<str
     const blocked = new Set([
         "authorization",
         "payment-signature",
-        "x-chain-id",
+        "x-network-id",
         "x-run-id",
         "x-session-user-address",
         "x-x402-max-amount-wei",
@@ -274,20 +280,30 @@ function channelHeaders(headers: Record<string, string> | undefined): Record<str
     return kept;
 }
 
+const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/u;
+const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/u;
+const NETWORK_ID_RE = /^(?:eip155:[1-9]\d*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
+
 function normalizeUserAddress(value: string): string {
-    const trimmed = value.trim().toLowerCase();
-    if (!/^0x[a-f0-9]{40}$/.test(trimmed)) {
-        throw new BadRequestError({ message: "userAddress must be a valid 0x-prefixed EVM address" });
+    const trimmed = value.trim();
+    if (!trimmed || /[\s\u0000-\u001F\u007F]/u.test(trimmed)) {
+        throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
     }
-    return trimmed;
+    if (EVM_ADDRESS_RE.test(trimmed)) {
+        return trimmed.toLowerCase();
+    }
+    if (SVM_ADDRESS_RE.test(trimmed)) {
+        return trimmed;
+    }
+    throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
 }
 
-function normalizeChainId(value: number | undefined | null): number | null {
+function normalizeNetwork(value: NetworkId | undefined | null): NetworkId | null {
     if (value === undefined || value === null) return null;
-    if (!Number.isInteger(value) || value <= 0) {
-        throw new BadRequestError({ message: "chainId must be a positive integer" });
+    if (typeof value !== "string" || !NETWORK_ID_RE.test(value.trim())) {
+        throw new BadRequestError({ message: "network must be a CAIP-2 network identifier" });
     }
-    return value;
+    return value.trim() as NetworkId;
 }
 
 export class ComposeSDK {
@@ -300,14 +316,14 @@ export class ComposeSDK {
     readonly channelsUrl: string;
 
     readonly keys: KeysResource;
-    readonly models: ModelsResource;
-    readonly inference: InferenceResource;
-    readonly x402: X402Resource;
+    readonly models: Models;
+    readonly inference: Inference;
+    readonly x402: X402;
     readonly webhooks: WebhooksResource;
     readonly session: SessionEventsNamespace;
-    readonly agent: AgentResource;
+    readonly agent: Agent;
     readonly workflow: WorkflowResource;
-    readonly memory: MemoryResource;
+    readonly memory: Memory;
     readonly feedback: FeedbackResource;
     readonly directory: DirectoryResource;
     readonly system: SystemResource;
@@ -316,12 +332,14 @@ export class ComposeSDK {
     readonly settlement: SettlementResource;
     readonly permissions: PermissionsResource;
     readonly accounts: AccountsResource;
-    readonly channels: ChannelsResource;
-    readonly receipts: ReceiptsResource;
+    readonly channels: Channels;
+    readonly receipts: Receipts;
+    readonly analytics: Analytics;
+    readonly svm: SvmResource;
 
     readonly wallets: {
-        attach: (input: { address: string; chainId: number }) => void;
-        current: () => { address: string | null; chainId: number | null };
+        attach: (input: { address: string; network: NetworkId; signer?: X402PaymentSigner }) => void;
+        current: () => { address: string | null; network: NetworkId | null };
         clear: () => void;
     };
 
@@ -333,21 +351,21 @@ export class ComposeSDK {
      *   - `sessionExpired` — SSE `session-expired` frame from `/api/session/events`.
      *   - `receipt`        — settlement receipt on every billable response / stream.
      */
-    readonly events: ComposeEventBus;
+    readonly events: EventBus;
 
     private readonly http: HttpClient;
-    private readonly storage: ComposeStorage;
+    private readonly storage: Storage;
     private readonly tokenScope: string;
     private userAddress: string | null;
-    private chainId: number | null;
-    private composeKey: string | null;
+    private network: NetworkId | null;
+    private key: string | null;
     private readonly x402Signer: X402PaymentSigner | null;
     private readonly rawFetch: FetchLike;
     private readonly userAgent: string;
 
     constructor(options: ComposeSDKOptions = {}) {
         this.userAddress = options.userAddress ? normalizeUserAddress(options.userAddress) : null;
-        this.chainId = normalizeChainId(options.chainId);
+        this.network = normalizeNetwork(options.network);
         this.baseUrl = normalizeBaseUrl(options.baseUrl);
         this.channelsUrl = normalizeChannelsUrl(options.channelsUrl);
         this.tokenScope = options.tokenScope ?? DEFAULT_TOKEN_SCOPE;
@@ -355,19 +373,19 @@ export class ComposeSDK {
 
         this.events = createEventBus({ logger: options.logger });
 
-        // Seed `composeKey` in this priority:
+        // Seed `key` in this priority:
         //   1. explicit constructor option
-        //   2. persistent storage scoped to (address, chainId) if both known
+        //   2. persistent storage scoped to (address, network) if both known
         //   3. null
-        if (options.composeKey) {
-            this.composeKey = options.composeKey;
-            this.persistToken(options.composeKey);
-        } else if (this.userAddress && this.chainId !== null) {
-            this.composeKey = this.storage.getItem(
-                buildTokenStorageKey(this.tokenScope, this.userAddress, this.chainId),
+        if (options.key) {
+            this.key = options.key;
+            this.persistToken(options.key);
+        } else if (this.userAddress && this.network) {
+             this.key = this.storage.getItem(
+                buildTokenStorageKey(this.tokenScope, this.userAddress, this.network),
             );
         } else {
-            this.composeKey = null;
+            this.key = null;
         }
 
         const userAgent = options.userAgent
@@ -400,98 +418,100 @@ export class ComposeSDK {
         this.wallets = {
             attach: (input) => {
                 this.userAddress = normalizeUserAddress(input.address);
-                this.chainId = normalizeChainId(input.chainId);
-                // Re-hydrate persisted token for the freshly-attached wallet.
+                this.network = normalizeNetwork(input.network);
                 const stored = this.storage.getItem(
-                    buildTokenStorageKey(this.tokenScope, this.userAddress, this.chainId!),
+                    buildTokenStorageKey(this.tokenScope, this.userAddress, this.network!),
                 );
-                if (stored) this.composeKey = stored;
+                this.key = stored;
             },
-            current: () => ({ address: this.userAddress, chainId: this.chainId }),
+            current: () => ({ address: this.userAddress, network: this.network }),
             clear: () => {
                 this.userAddress = null;
-                this.chainId = null;
-                this.composeKey = null;
+                this.network = null;
+                this.key = null;
             },
         };
 
-        const getWallet = (): { address: string; chainId: number } => {
+        const getWallet = (): { address: string; network: NetworkId } => {
             if (!this.userAddress) {
                 throw new BadRequestError({
-                    message: "Wallet context is required. Call sdk.wallets.attach({ address, chainId }) first, or pass userAddress + chainId to the constructor.",
+                    message: "Wallet context is required. Call sdk.wallets.attach({ address, network }) first, or pass userAddress + network to the constructor.",
                 });
             }
-            if (this.chainId === null) {
+            if (!this.network) {
                 throw new BadRequestError({
-                    message: "chainId is required. Call sdk.wallets.attach(...) or pass chainId to the constructor.",
+                    message: "network is required. Call sdk.wallets.attach(...) or pass network to the constructor.",
                 });
             }
-            return { address: this.userAddress, chainId: this.chainId };
+            return { address: this.userAddress, network: this.network };
         };
-        const getWalletMaybe = (): { address: string | null; chainId: number | null } => ({
+        const getWalletMaybe = (): { address: string | null; network: NetworkId | null } => ({
             address: this.userAddress,
-            chainId: this.chainId,
+            network: this.network,
         });
 
         this.keys = new KeysResource(this.http, {
             getWallet,
             getWalletMaybe,
             setToken: (token) => {
-                this.composeKey = token;
+                this.key = token;
                 this.persistToken(token);
             },
-            getToken: () => this.composeKey,
+            getToken: () => this.key,
             clearToken: () => {
-                this.composeKey = null;
+                this.key = null;
                 this.deletePersistedToken();
             },
         });
-        this.models = new ModelsResource(this.http);
-        this.inference = new InferenceResource(this.http, {
+        this.models = new Models(this.http);
+        this.inference = new Inference(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
             getX402SignerMaybe: () => this.x402Signer,
             events: this.events,
         });
-        this.x402 = new X402Resource(
+        this.x402 = new X402(
             this.http,
             {
                 getWalletMaybe,
-                getTokenMaybe: () => this.composeKey,
+                getTokenMaybe: () => this.key,
             },
             (input, init) => this.fetch(input, { ...(init ?? {}), paymentMode: "x402" } as RequestInit & CallOptions),
         );
         this.webhooks = new WebhooksResource();
         this.feedback = new FeedbackResource(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
         this.directory = new DirectoryResource(this.http);
         this.system = new SystemResource(this.http);
         this.local = new LocalResource(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
         this.dispenser = new DispenserResource(this.http, { getWalletMaybe });
         this.settlement = new SettlementResource(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
         this.permissions = new PermissionsResource(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
         this.accounts = new AccountsResource(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
-        this.channels = new ChannelsResource(channelHttp, {
+        this.channels = new Channels(channelHttp, {
             getWalletMaybe,
         });
-        this.receipts = new ReceiptsResource(this.http, {
+        this.receipts = new Receipts(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
         });
+        this.analytics = new Analytics(this.http, {
+            getWalletMaybe,
+        });
+        this.svm = new SvmResource(this.http);
         this.session = new SessionEventsNamespace(
             new SessionEventsResource(this.http, this.events),
             getWalletMaybe,
@@ -502,37 +522,37 @@ export class ComposeSDK {
             fetch: this.rawFetch,
             http: this.http,
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
             getX402SignerMaybe: () => this.x402Signer,
             events: this.events,
             userAgent,
         };
-        this.agent = new AgentResource(agentWorkflowContext);
+        this.agent = new Agent(agentWorkflowContext);
         this.workflow = new WorkflowResource(agentWorkflowContext);
-        this.memory = new MemoryResource(this.http, {
+        this.memory = new Memory(this.http, {
             getWalletMaybe,
-            getTokenMaybe: () => this.composeKey,
+            getTokenMaybe: () => this.key,
         });
     }
 
     private persistToken(token: string): void {
-        if (!this.userAddress || this.chainId === null) return;
+        if (!this.userAddress || !this.network) return;
         this.storage.setItem(
-            buildTokenStorageKey(this.tokenScope, this.userAddress, this.chainId),
+            buildTokenStorageKey(this.tokenScope, this.userAddress, this.network),
             token,
         );
     }
 
     private deletePersistedToken(): void {
-        if (!this.userAddress || this.chainId === null) return;
+        if (!this.userAddress || !this.network) return;
         this.storage.removeItem(
-            buildTokenStorageKey(this.tokenScope, this.userAddress, this.chainId),
+            buildTokenStorageKey(this.tokenScope, this.userAddress, this.network),
         );
     }
 
     /**
      * Drop-in `fetch` wrapper that attaches the canonical Compose header
-     * contract (`Authorization`, `x-session-user-address`, `x-chain-id`,
+     * contract (`Authorization`, `x-session-user-address`, `x-network-id`,
      * SDK client headers) on every request and emits `budget` / `sessionInvalid` /
      * `receipt` events on every response via the SDK event bus.
      *
@@ -552,11 +572,10 @@ export class ComposeSDK {
             paymentSignature,
             paymentMode = "auto",
             x402Signer,
-            composeKey,
+            key,
             userAddress,
-            chainId,
             idempotencyKey,
-            composeRunId,
+            runId,
             timeoutMs: _timeoutMs,
             ...fetchInit
         } = init;
@@ -568,9 +587,9 @@ export class ComposeSDK {
             ?? undefined;
         const token = paymentMode === "x402"
             ? null
-            : "composeKey" in init
-                ? composeKey
-                : this.composeKey;
+            : "key" in init
+                ? key
+                : this.key;
         if (token && !headers.has("Authorization")) {
             headers.set("Authorization", `Bearer ${token}`);
         }
@@ -578,9 +597,9 @@ export class ComposeSDK {
         if (resolvedUserAddress && !headers.has("x-session-user-address")) {
             headers.set("x-session-user-address", resolvedUserAddress);
         }
-        const resolvedChainId = chainId === undefined ? this.chainId : normalizeChainId(chainId);
-        if (resolvedChainId !== null && !headers.has("x-chain-id")) {
-            headers.set("x-chain-id", String(resolvedChainId));
+        const resolvedNetwork = normalizeNetwork((init as { network?: NetworkId }).network ?? this.network);
+        if (resolvedNetwork && !headers.has("x-network-id")) {
+            headers.set("x-network-id", resolvedNetwork);
         }
         if (paymentSignature && !headers.has("PAYMENT-SIGNATURE")) {
             headers.set("PAYMENT-SIGNATURE", encodePaymentSignature(paymentSignature));
@@ -591,8 +610,8 @@ export class ComposeSDK {
         if (idempotencyKey && !headers.has("x-idempotency-key")) {
             headers.set("x-idempotency-key", idempotencyKey);
         }
-        if (composeRunId && !headers.has("x-run-id")) {
-            headers.set("x-run-id", composeRunId);
+        if (runId && !headers.has("x-run-id")) {
+            headers.set("x-run-id", runId);
         }
         applySdkClientHeaders(headers, this.userAgent);
 
@@ -607,7 +626,7 @@ export class ComposeSDK {
         const response = await this.rawFetch(resolvedInput, { ...fetchInit, headers });
 
         const signer = x402Signer ?? this.x402Signer;
-        if (response.status === 402 && paymentMode !== "composeKey" && signer) {
+        if (response.status === 402 && paymentMode !== "key" && signer) {
             const paymentRequiredHeader = response.headers.get("payment-required") ?? response.headers.get("PAYMENT-REQUIRED");
             const paymentRequired = extractPaymentRequired(await safeReadJson(response.clone()), paymentRequiredHeader);
             if (paymentRequired) {
@@ -620,7 +639,7 @@ export class ComposeSDK {
                     url: resolvedUrl,
                     body: fetchInit.body,
                     userAddress: resolvedUserAddress,
-                    chainId: resolvedChainId,
+                    network: resolvedNetwork,
                     maxAmountWei: resolvedX402MaxAmountWei
                         ? normalizeAtomicAmount(resolvedX402MaxAmountWei, "x402MaxAmountWei")
                         : undefined,
@@ -629,7 +648,7 @@ export class ComposeSDK {
                 retryHeaders.delete("Authorization");
                 retryHeaders.set("PAYMENT-SIGNATURE", encodePaymentSignature(signed));
                 const retryResponse = await this.rawFetch(resolvedInput, { ...fetchInit, headers: retryHeaders });
-                instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, chainId: this.chainId }), getTokenMaybe: () => this.composeKey, events: this.events }, retryResponse, undefined);
+                instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, network: this.network }), getTokenMaybe: () => this.key, events: this.events }, retryResponse, undefined);
                 return retryResponse;
             }
         }
@@ -640,7 +659,7 @@ export class ComposeSDK {
         // parses the JSON themselves. That's acceptable: header-based receipts
         // are the authoritative path and they're present on every billable
         // response.
-        instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, chainId: this.chainId }), getTokenMaybe: () => this.composeKey, events: this.events }, response, undefined);
+        instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, network: this.network }), getTokenMaybe: () => this.key, events: this.events }, response, undefined);
 
         return response;
     }
@@ -686,7 +705,7 @@ function resolveMethodForFetchInput(input: RequestInfo | URL, init: RequestInit)
 class SessionEventsNamespace {
     constructor(
         private readonly resource: SessionEventsResource,
-        private readonly getWalletMaybe: () => { address: string | null; chainId: number | null },
+        private readonly getWalletMaybe: () => { address: string | null; network: NetworkId | null },
     ) { }
 
     /**
@@ -694,26 +713,26 @@ class SessionEventsNamespace {
      * `SessionExpiredEvent` until the signal aborts or the server ends the
      * stream. The same events are also emitted on `sdk.events`.
      *
-     * When `userAddress` / `chainId` are omitted, the SDK's currently attached
+     * When `userAddress` / `network` are omitted, the SDK's currently attached
      * wallet context is used. Abort via an `AbortController.signal`.
      */
     subscribe(opts: Partial<SessionEventsOptions> = {}) {
         const wallet = this.getWalletMaybe();
         const userAddress = opts.userAddress ?? wallet.address;
-        const chainId = opts.chainId ?? wallet.chainId;
+        const network = opts.network ?? wallet.network;
         if (!userAddress) {
             throw new BadRequestError({
                 message: "session.subscribe() needs a userAddress (either in opts or via sdk.wallets.attach).",
             });
         }
-        if (chainId === null || chainId === undefined) {
+        if (!network) {
             throw new BadRequestError({
-                message: "session.subscribe() needs a chainId (either in opts or via sdk.wallets.attach).",
+                message: "session.subscribe() needs a network (either in opts or via sdk.wallets.attach).",
             });
         }
         return this.resource.subscribe({
             userAddress,
-            chainId,
+            network,
             signal: opts.signal,
             reconnectMaxDelayMs: opts.reconnectMaxDelayMs,
         });
@@ -725,18 +744,18 @@ class SessionEventsNamespace {
      * underlying stream AND removes the listeners.
      */
     on(handlers: {
-        active?: ComposeEventListener<"sessionActive">;
-        expired?: ComposeEventListener<"sessionExpired">;
+        active?: EventListener<"sessionActive">;
+        expired?: EventListener<"sessionExpired">;
     }, opts: Partial<SessionEventsOptions> = {}): () => void {
         const controller = new AbortController();
         const signal = mergeAbortSignals(opts.signal, controller.signal);
         const iterable = this.subscribe({ ...opts, signal });
 
         const unsubActive = handlers.active
-            ? (this.resource as unknown as { events: ComposeEventBus }).events.on("sessionActive" as ComposeEventName, handlers.active as ComposeEventListener<ComposeEventName>)
+            ? (this.resource as unknown as { events: EventBus }).events.on("sessionActive" as EventName, handlers.active as EventListener<EventName>)
             : () => { /* noop */ };
         const unsubExpired = handlers.expired
-            ? (this.resource as unknown as { events: ComposeEventBus }).events.on("sessionExpired" as ComposeEventName, handlers.expired as ComposeEventListener<ComposeEventName>)
+            ? (this.resource as unknown as { events: EventBus }).events.on("sessionExpired" as EventName, handlers.expired as EventListener<EventName>)
             : () => { /* noop */ };
 
         // Drive the iterator in the background; if the caller never reads it

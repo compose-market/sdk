@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     PermissionGrantInput,
@@ -9,7 +10,7 @@ import type {
 } from "../types/index.js";
 
 interface Context {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
     getTokenMaybe(): string | null;
 }
 
@@ -36,9 +37,9 @@ function agent(input: { agentWallet?: string }): string {
 function headers(ctx: Context, userAddress: string) {
     const wallet = ctx.getWalletMaybe();
     return {
-        composeKey: ctx.getTokenMaybe() ?? undefined,
+        key: ctx.getTokenMaybe() ?? undefined,
         userAddress,
-        chainId: wallet.chainId ?? undefined,
+        network: wallet.network ?? undefined,
     };
 }
 
@@ -46,7 +47,7 @@ export class PermissionsResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: Context,
-    ) {}
+    ) { }
 
     list(input: PermissionListInput, options: Options = {}): APIPromise<PermissionListResponse> {
         const userAddress = user(input, this.ctx.getWalletMaybe().address);

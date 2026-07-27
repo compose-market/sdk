@@ -8,7 +8,7 @@
  * `verify()` is a constant-time comparison.
  */
 
-export interface ComposeWebhookEvent<T = unknown> {
+export interface WebhookEvent<T = unknown> {
     id?: string;
     type: string;
     timestamp: number;
@@ -40,14 +40,14 @@ export class WebhooksResource {
         return timingSafeEqualHex(expected, parsed.v1);
     }
 
-    async constructEvent<T = unknown>(input: VerifyWebhookInput): Promise<ComposeWebhookEvent<T>> {
+    async constructEvent<T = unknown>(input: VerifyWebhookInput): Promise<WebhookEvent<T>> {
         const ok = await this.verify(input);
         if (!ok) {
             const error = new Error("Invalid webhook signature");
-            (error as unknown as Record<string, unknown>).name = "ComposeWebhookSignatureError";
+            (error as unknown as Record<string, unknown>).name = "WebhookSignatureError";
             throw error;
         }
-        return JSON.parse(input.body) as ComposeWebhookEvent<T>;
+        return JSON.parse(input.body) as WebhookEvent<T>;
     }
 }
 

@@ -2,7 +2,7 @@
  * HTTP client core for the Compose Market SDK.
  *
  * Responsibilities:
- *   - Build canonical headers (Authorization / x-session-user-address / x-chain-id /
+ *   - Build canonical headers (Authorization / x-session-user-address / x-network-id /
  *     PAYMENT-SIGNATURE / x-x402-max-amount-wei / x-idempotency-key / User-Agent).
  *   - Apply retries with exponential backoff + jitter (default 2 retries, honor
  *     Retry-After).
@@ -57,13 +57,13 @@ export interface HttpClientOptions {
 
 export interface HeaderBagInput {
     authJwt?: string;
-    composeKey?: string | null;
+    key?: string | null;
     userAddress?: string | null;
-    chainId?: number | null;
+    network?: string | null;
     paymentSignature?: string;
     x402MaxAmountWei?: string;
     idempotencyKey?: string;
-    composeRunId?: string;
+    runId?: string;
     requestId?: string;
     extra?: Record<string, string | undefined>;
 }
@@ -76,6 +76,8 @@ export interface RequestOptions {
     bodyType?: "json" | "form-data" | "raw";
     rawBody?: BodyInit;
     headers?: HeaderBagInput;
+    /** Case-insensitive default headers to remove for this request. */
+    stripDefaultHeaders?: string[];
     /** Override for streaming responses — skip JSON parsing. */
     expectStream?: boolean;
     signal?: AbortSignal;
@@ -176,10 +178,28 @@ function buildQueryString(query: RequestOptions["query"]): string {
     return encoded.length > 0 ? `?${encoded}` : "";
 }
 
+const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/u;
+const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/u;
+const NETWORK_ID_RE = /^(?:eip155:[1-9]\d*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
+
 function normalizeUserAddress(value: string): string {
-    const trimmed = value.trim().toLowerCase();
-    if (!/^0x[a-f0-9]{40}$/.test(trimmed)) {
-        throw new BadRequestError({ message: "userAddress must be a valid 0x-prefixed EVM address" });
+    const trimmed = value.trim();
+    if (!trimmed || /[\s\u0000-\u001F\u007F]/u.test(trimmed)) {
+        throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
+    }
+    if (EVM_ADDRESS_RE.test(trimmed)) {
+        return trimmed.toLowerCase();
+    }
+    if (SVM_ADDRESS_RE.test(trimmed)) {
+        return trimmed;
+    }
+    throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
+}
+
+function normalizeNetwork(value: string): string {
+    const trimmed = value.trim();
+    if (!NETWORK_ID_RE.test(trimmed)) {
+        throw new BadRequestError({ message: "network must be a CAIP-2 network identifier" });
     }
     return trimmed;
 }
@@ -210,16 +230,16 @@ export function buildHeaders(input: HeaderBagInput & {
 
     if (input.authJwt) {
         headers.set("Authorization", `Bearer ${input.authJwt}`);
-    } else if (input.composeKey) {
-        headers.set("Authorization", `Bearer ${input.composeKey}`);
+    } else if (input.key) {
+        headers.set("Authorization", `Bearer ${input.key}`);
     }
 
     if (input.userAddress) {
         headers.set("x-session-user-address", normalizeUserAddress(input.userAddress));
     }
 
-    if (typeof input.chainId === "number" && Number.isInteger(input.chainId) && input.chainId > 0) {
-        headers.set("x-chain-id", String(input.chainId));
+    if (typeof input.network === "string") {
+        headers.set("x-network-id", normalizeNetwork(input.network));
     }
 
     if (input.paymentSignature) {
@@ -234,8 +254,8 @@ export function buildHeaders(input: HeaderBagInput & {
         headers.set("x-idempotency-key", input.idempotencyKey);
     }
 
-    if (input.composeRunId) {
-        headers.set("x-run-id", input.composeRunId);
+    if (input.runId) {
+        headers.set("x-run-id", input.runId);
     }
 
     if (input.requestId) {
@@ -374,9 +394,18 @@ export class HttpClient {
         const retry = { ...this.options.retry, ...(config.retry ?? {}) };
         const timeoutMs = config.timeoutMs ?? this.options.timeoutMs;
 
+        const defaultHeaders = { ...this.options.defaultHeaders };
+        for (const name of config.stripDefaultHeaders ?? []) {
+            for (const key of Object.keys(defaultHeaders)) {
+                if (key.toLowerCase() === name.toLowerCase()) {
+                    delete defaultHeaders[key];
+                }
+            }
+        }
+
         const headers = buildHeaders({
             ...(config.headers ?? {}),
-            defaultHeaders: this.options.defaultHeaders,
+            defaultHeaders,
             userAgent: this.options.userAgent,
             bodyType,
         });

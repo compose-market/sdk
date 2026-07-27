@@ -7,23 +7,23 @@
  * auto-detects `globalThis.localStorage` when none is provided but runs in a
  * browser, and falls back to an in-memory Map everywhere else.
  *
- * Storage is scoped per `(userAddress, chainId)` tuple so multiple wallets /
+ * Storage is scoped per `(userAddress, network)` tuple so multiple wallets /
  * chains on the same device never collide.
  */
 
-export interface ComposeStorage {
+export interface Storage {
     getItem(key: string): string | null;
     setItem(key: string, value: string): void;
     removeItem(key: string): void;
 }
 
-export function resolveStorage(explicit: ComposeStorage | undefined): ComposeStorage | null {
+export function resolveStorage(explicit: Storage | undefined): Storage | null {
     if (explicit) return explicit;
 
     // Browser / Deno / Cloudflare Workers with localStorage polyfills.
     const candidate = (globalThis as { localStorage?: unknown }).localStorage;
     if (candidate && typeof candidate === "object") {
-        const ls = candidate as ComposeStorage;
+        const ls = candidate as Storage;
         if (typeof ls.getItem === "function" && typeof ls.setItem === "function" && typeof ls.removeItem === "function") {
             return ls;
         }
@@ -35,7 +35,7 @@ export function resolveStorage(explicit: ComposeStorage | undefined): ComposeSto
     return null;
 }
 
-export function createMemoryStorage(): ComposeStorage {
+export function createMemoryStorage(): Storage {
     const map = new Map<string, string>();
     return {
         getItem: (key) => map.get(key) ?? null,
@@ -46,11 +46,12 @@ export function createMemoryStorage(): ComposeStorage {
 
 /**
  * Build the scoped storage key for a persisted Compose Key token. The shape
- * `compose.sdk.token:<lower-address>:<chainId>` mirrors the convention already
+ * `compose.sdk.token:<lower-address>:<network>` mirrors the convention already
  * in use by web/ so multiple SDK instances + the bare web app never collide.
  */
-export function buildTokenStorageKey(tokenScope: string, userAddress: string, chainId: number): string {
-    return `${tokenScope}:${userAddress.toLowerCase()}:${chainId}`;
+export function buildTokenStorageKey(tokenScope: string, userAddress: string, network: string): string {
+    const normalized = network.startsWith("eip155:") ? userAddress.toLowerCase() : userAddress;
+    return `${tokenScope}:${normalized}:${network}`;
 }
 
 export const DEFAULT_TOKEN_SCOPE = "compose.sdk.token";

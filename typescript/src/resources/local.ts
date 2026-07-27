@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     LocalDeploymentRegisterInput,
@@ -19,7 +20,7 @@ import type {
 
 interface Wallet {
     address: string | null;
-    chainId: number | null;
+    network: NetworkId | null;
 }
 
 interface LocalContext {
@@ -40,15 +41,15 @@ function user(input: { userAddress?: string }, wallet: Wallet): string {
     return resolved;
 }
 
-function chain(input: { chainId?: number }, wallet: Wallet): number | undefined {
-    return input.chainId ?? wallet.chainId ?? undefined;
+function chain(input: { network?: NetworkId }, wallet: Wallet): NetworkId | undefined {
+    return input.network ?? wallet.network ?? undefined;
 }
 
-function headers(ctx: LocalContext, wallet: Wallet, chainId?: number) {
+function headers(ctx: LocalContext, wallet: Wallet, network?: NetworkId) {
     return {
-        composeKey: ctx.getTokenMaybe() ?? undefined,
+        key: ctx.getTokenMaybe() ?? undefined,
         userAddress: wallet.address ?? undefined,
-        chainId,
+        network,
     };
 }
 
@@ -56,17 +57,17 @@ export class LocalLinkResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: LocalContext,
-    ) {}
+    ) { }
 
     create(input: LocalLinkCreateInput, options: LocalRequestOptions = {}): APIPromise<LocalLinkCreateResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const userAddress = user(input, wallet);
-        const chainId = chain(input, wallet);
+        const network = chain(input, wallet);
         return this.client.request<LocalLinkCreateResponse>({
             method: "POST",
             path: "/api/local/link-token",
-            body: { ...input, userAddress, chainId },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, chainId),
+            body: { ...input, userAddress, network },
+            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
@@ -87,17 +88,17 @@ export class LocalDeploymentsResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: LocalContext,
-    ) {}
+    ) { }
 
     register(input: LocalDeploymentRegisterInput, options: LocalRequestOptions = {}): APIPromise<LocalDeploymentRegisterResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const userAddress = user(input, wallet);
-        const chainId = chain(input, wallet);
+        const network = chain(input, wallet);
         return this.client.request<LocalDeploymentRegisterResponse>({
             method: "POST",
             path: "/api/local/deployments/register",
-            body: { ...input, userAddress, chainId },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, chainId),
+            body: { ...input, userAddress, network },
+            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
@@ -109,17 +110,17 @@ export class LocalNetworkResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: LocalContext,
-    ) {}
+    ) { }
 
     upsert(input: LocalNetworkUpsertInput, options: LocalRequestOptions = {}): APIPromise<LocalNetworkUpsertResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const userAddress = user(input, wallet);
-        const chainId = chain(input, wallet);
+        const network = chain(input, wallet);
         return this.client.request<LocalNetworkUpsertResponse>({
             method: "POST",
             path: "/api/local/network/peers/upsert",
-            body: { ...input, userAddress, chainId },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, chainId),
+            body: { ...input, userAddress, network },
+            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
@@ -128,16 +129,16 @@ export class LocalNetworkResource {
     peers(input: LocalNetworkPeersInput = {}, options: LocalRequestOptions = {}): APIPromise<LocalNetworkPeersResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const userAddress = user(input, wallet);
-        const chainId = chain(input, wallet);
+        const network = chain(input, wallet);
         return this.client.request<LocalNetworkPeersResponse>({
             method: "GET",
             path: "/api/local/network/peers",
             query: {
                 userAddress,
-                chainId,
+                network,
                 agentWallet: input.agentWallet,
             },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, chainId),
+            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
@@ -148,7 +149,7 @@ export class LocalSynapseResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: LocalContext,
-    ) {}
+    ) { }
 
     session(input: LocalSynapseSessionInput, options: LocalRequestOptions = {}): APIPromise<LocalSynapseSessionResponse> {
         const wallet = this.ctx.getWalletMaybe();
@@ -156,7 +157,7 @@ export class LocalSynapseResource {
             method: "POST",
             path: "/api/local/synapse/session",
             body: input,
-            headers: headers(this.ctx, wallet, wallet.chainId ?? undefined),
+            headers: headers(this.ctx, wallet, wallet.network ?? undefined),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
@@ -168,7 +169,7 @@ export class LocalFilecoinResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: LocalContext,
-    ) {}
+    ) { }
 
     session(input: LocalFilecoinPinSessionInput, options: LocalRequestOptions = {}): APIPromise<LocalFilecoinPinSessionResponse> {
         const wallet = this.ctx.getWalletMaybe();
@@ -176,7 +177,7 @@ export class LocalFilecoinResource {
             method: "POST",
             path: "/api/local/filecoin-pin/session",
             body: input,
-            headers: headers(this.ctx, wallet, wallet.chainId ?? undefined),
+            headers: headers(this.ctx, wallet, wallet.network ?? undefined),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,

@@ -7,15 +7,16 @@
  * bus, and build the public return shape.
  */
 
-import type { ComposeEventBus } from "../events.js";
+import type { EventBus } from "../events.js";
+import type { NetworkId } from "../chains/index.js";
 import type {
     Receipt,
     SessionBudgetSnapshot,
     SessionInvalidReason,
     X402PaymentSigner,
 } from "../types/index.js";
-import { extractReceiptFromResponse } from "../streaming/receipt.js";
-import { extractSessionBudgetFromResponse } from "../streaming/budget.js";
+import { extractReceiptFromResponse } from "@compose-market/core/sse/receipt";
+import { extractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
 
 export interface InstrumentedResult<T> {
     data: T;
@@ -27,10 +28,10 @@ export interface InstrumentedResult<T> {
 }
 
 export interface InferenceContext {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
     getTokenMaybe(): string | null;
     getX402SignerMaybe?(): X402PaymentSigner | null;
-    events: ComposeEventBus;
+    events: EventBus;
 }
 
 export function instrumentBillableResponse<T>(
@@ -46,7 +47,7 @@ export function instrumentBillableResponse<T>(
     if (receipt) {
         ctx.events.emit("receipt", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             receipt,
             requestId,
             source: response.headers.get("x-receipt") ? "response-header" : "body",
@@ -56,7 +57,7 @@ export function instrumentBillableResponse<T>(
     if (budget) {
         ctx.events.emit("budget", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             snapshot: budget,
             requestId,
         });
@@ -65,7 +66,7 @@ export function instrumentBillableResponse<T>(
     if (sessionInvalidReason) {
         ctx.events.emit("sessionInvalid", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             reason: sessionInvalidReason,
             requestId,
         });

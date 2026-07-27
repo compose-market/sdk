@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     ChannelDisconnectInput,
@@ -13,13 +14,24 @@ import type {
 } from "../types/index.js";
 
 interface Context {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
 }
 
 interface Options {
     signal?: AbortSignal;
     timeoutMs?: number;
 }
+
+const CHANNEL_STRIPPED_HEADERS = [
+    "authorization",
+    "x-network-id",
+    "x-run-id",
+    "x-session-active",
+    "x-session-budget-remaining",
+    "x-session-user-address",
+    "x-payment-intent-id",
+    "payment-signature",
+] as const;
 
 function user(input: { userAddress?: string }, fallback: string | null): string {
     const resolved = input.userAddress ?? fallback;
@@ -36,11 +48,11 @@ function agent(input: { agentWallet?: string }): string {
     return input.agentWallet;
 }
 
-export class ChannelsResource {
+export class Channels {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: Context,
-    ) {}
+    ) { }
 
     list(options: Options = {}): APIPromise<ChannelListResponse> {
         return this.client.request<ChannelListResponse>({
@@ -48,6 +60,7 @@ export class ChannelsResource {
             path: "/channels",
             signal: options.signal,
             timeoutMs: options.timeoutMs,
+            stripDefaultHeaders: [...CHANNEL_STRIPPED_HEADERS],
         });
     }
 
@@ -57,6 +70,7 @@ export class ChannelsResource {
             path: `/channels/${encodeURIComponent(channel)}`,
             signal: options.signal,
             timeoutMs: options.timeoutMs,
+            stripDefaultHeaders: [...CHANNEL_STRIPPED_HEADERS],
         });
     }
 
@@ -70,6 +84,7 @@ export class ChannelsResource {
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
+            stripDefaultHeaders: [...CHANNEL_STRIPPED_HEADERS],
         });
     }
 
@@ -82,6 +97,7 @@ export class ChannelsResource {
             query: { userAddress, agentWallet, accountId: input.accountId, threadId: input.threadId },
             signal: options.signal,
             timeoutMs: options.timeoutMs,
+            stripDefaultHeaders: [...CHANNEL_STRIPPED_HEADERS],
         });
     }
 
@@ -95,6 +111,7 @@ export class ChannelsResource {
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
+            stripDefaultHeaders: [...CHANNEL_STRIPPED_HEADERS],
         });
     }
 }

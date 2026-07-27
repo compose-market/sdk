@@ -1,14 +1,14 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
-import type { ReceiptListResponse } from "../types/index.js";
+import type { ListResponse } from "../types/index.js";
 
 interface ReceiptsContext {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
-    getTokenMaybe(): string | null;
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
 }
 
 export interface ReceiptListOptions {
-    chainId?: number;
+    network?: NetworkId;
     limit?: number;
     signal?: AbortSignal;
     timeoutMs?: number;
@@ -22,39 +22,36 @@ function normalizeLimit(value: number | undefined): number | undefined {
     return Math.min(value, 100);
 }
 
-export class ReceiptsResource {
+export class Receipts {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: ReceiptsContext,
-    ) {}
+    ) { }
 
-    list(input: ReceiptListOptions = {}): APIPromise<ReceiptListResponse> {
-        const token = this.ctx.getTokenMaybe();
-        if (!token) {
-            throw new BadRequestError({
-                message: "receipts.list() requires a Compose Key token. Call keys.use(token), keys.create(...), or pass composeKey via options.",
-            });
-        }
-
+    list(input: ReceiptListOptions = {}): APIPromise<ListResponse> {
         const wallet = this.ctx.getWalletMaybe();
-        const chainId = input.chainId ?? wallet.chainId;
-        if (!chainId) {
+        if (!wallet.address) {
             throw new BadRequestError({
-                message: "receipts.list() needs a chainId, either in options or via sdk.wallets.attach(...).",
+                message: "receipts.list() requires wallet context. Call sdk.wallets.attach({ address, network }) first, or pass userAddress to the constructor.",
+            });
+        }
+        const network = input.network ?? wallet.network;
+        if (!network) {
+            throw new BadRequestError({
+                message: "receipts.list() needs a network, either in options or via sdk.wallets.attach(...).",
             });
         }
 
-        return this.client.request<ReceiptListResponse>({
+        return this.client.request<ListResponse>({
             method: "GET",
             path: "/api/receipts",
             query: {
-                chainId,
+                network,
                 limit: normalizeLimit(input.limit),
             },
             headers: {
-                composeKey: token,
-                userAddress: wallet.address ?? undefined,
-                chainId,
+                userAddress: wallet.address,
+                network: network ?? undefined,
             },
             signal: input.signal,
             timeoutMs: input.timeoutMs,

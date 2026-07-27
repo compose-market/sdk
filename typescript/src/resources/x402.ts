@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { x402Client } from "@x402/core/client";
 import { ExactEvmScheme, toClientEvmSigner, type ClientEvmSigner } from "@x402/evm";
 import { UptoEvmScheme } from "@x402/evm/upto/client";
@@ -25,7 +26,7 @@ import type {
     VerifyResponse,
     X402PaymentSigner,
 } from "../types/index.js";
-import { decodeReceiptHeader } from "../streaming/receipt.js";
+import { decodeReceiptHeader } from "@compose-market/core/sse/receipt";
 
 function base64UrlDecode(value: string): string {
     const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
@@ -159,7 +160,7 @@ export class PaymentsResource {
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: {
-            getWalletMaybe(): { address: string | null; chainId: number | null };
+            getWalletMaybe(): { address: string | null; network: NetworkId | null };
             getTokenMaybe(): string | null;
         },
     ) { }
@@ -176,9 +177,9 @@ export class PaymentsResource {
             path: "/api/payments/prepare",
             body: input,
             headers: {
-                composeKey: token ?? undefined,
+                key: token ?? undefined,
                 userAddress: wallet.address ?? undefined,
-                chainId: wallet.chainId ?? undefined,
+                network: wallet.network ?? undefined,
                 x402MaxAmountWei: input.maxAmountWei,
                 idempotencyKey: input.idempotencyKey,
             },
@@ -229,14 +230,14 @@ export class PaymentsResource {
     }
 }
 
-export class X402Resource {
+export class X402 {
     readonly facilitator: FacilitatorResource;
     readonly payments: PaymentsResource;
 
     constructor(
         client: HttpClient,
         ctx: {
-            getWalletMaybe(): { address: string | null; chainId: number | null };
+            getWalletMaybe(): { address: string | null; network: NetworkId | null };
             getTokenMaybe(): string | null;
         },
         private readonly fetchWithPayment?: (input: RequestInfo | URL, init?: RequestInit & { paymentMode?: PaymentMode }) => Promise<Response>,

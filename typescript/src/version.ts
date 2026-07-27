@@ -6,4 +6,4 @@
  * to change the version is `package.json`.
  */
 
-export const SDK_VERSION = "0.8.9" as const;
+export const SDK_VERSION = "0.8.23" as const;

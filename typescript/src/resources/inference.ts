@@ -1,8 +1,8 @@
 import type { HttpClient, RequestOptions } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import type {
     Receipt,
     PaymentMode,
-    ResponseOutputItem,
     ResponseObject,
     ResponsesCreateParams,
     SessionBudgetSnapshot,
@@ -11,9 +11,7 @@ import type {
     X402PaymentSigner,
 } from "../types/index.js";
 import { AuthenticationError, BadRequestError, Error, PaymentRequiredError } from "../errors.js";
-import { parseSSEStream } from "@compose-market/core/transport";
-import { parseReceiptEvent } from "@compose-market/core/sse/receipt";
-import { decode as decodeModelEvent, type ModelEvent } from "@compose-market/core/model";
+import { streamEvents, type RunEvent, type StreamResult } from "@compose-market/core/sse/stream";
 import { encodePaymentSignature } from "./x402.js";
 import {
     instrumentBillableResponse,
@@ -22,40 +20,28 @@ import {
 
 export type { InferenceContext } from "./instrumentation.js";
 
-type WireResponseStreamEvent =
-    | { type: "response.created"; response: ResponseObject }
-    | { type: "response.output_text.delta"; response_id: string; model: string; delta: string }
-    | { type: "response.reasoning.delta"; response_id: string; model: string; delta: string }
-    | { type: "response.tool_call"; response_id: string; model: string; tool_call: { id: string; name: string; arguments: string } }
-    | { type: "response.tool_call.delta"; response_id: string; model: string; index: number; delta: { id?: string; name?: string; arguments?: string } }
-    | { type: "response.image_generation_call.partial_image"; response_id: string; model: string; partial_image_index: number; partial_image_b64: string }
-    | { type: "response.image_generation_call.completed"; response_id: string; model: string; image_b64: string; mime_type?: string; revised_prompt?: string; usage?: { input_tokens: number; output_tokens: number; total_tokens: number } }
-    | { type: "response.output_item.completed"; response_id: string; model: string; output_index: number; item: ResponseOutputItem }
-    | { type: "response.output_video.status"; response_id: string; model: string; job_id: string; status: "queued" | "processing" | "completed" | "failed"; progress?: number; url?: string; error?: string }
-    | { type: "response.completed"; response_id: string; model: string; finish_reason: string; usage?: { input_tokens: number; output_tokens: number; total_tokens: number } };
-
 export interface CallOptions {
     signal?: AbortSignal;
     timeoutMs?: number;
     idempotencyKey?: string;
-    composeRunId?: string;
+    runId?: string;
     x402MaxAmountWei?: string;
     paymentSignature?: X402PaymentSignature;
     /**
      * Payment path for this call.
      * - auto: use Compose Key first when present, otherwise negotiate raw x402.
-     * - composeKey: require the Compose Key path and do not fall back to x402.
+     * - key: require the Compose Key path and do not fall back to x402.
      * - x402: suppress Compose Key auth and negotiate raw x402.
      */
     paymentMode?: PaymentMode;
     /** Per-call signer used to answer a PAYMENT-REQUIRED challenge. */
     x402Signer?: X402PaymentSigner;
     /** Override the Compose Key for this call. Passing `null` forces the raw x402 path. */
-    composeKey?: string | null;
+    key?: string | null;
     /** Override the end-user wallet address for this call. */
     userAddress?: string;
     /** Override the chain id for this call. */
-    chainId?: number;
+    network?: NetworkId;
 }
 
 /**
@@ -83,37 +69,28 @@ export interface Completion<T> {
     sessionInvalidReason: SessionInvalidReason | null;
 }
 
-export interface ResponsesStreamFinalResult {
-    response: ResponseObject | null;
-    toolCalls: Array<{ id: string; name: string; arguments: string }>;
-    receipt: Receipt | null;
-    requestId: string | null;
-    budget: SessionBudgetSnapshot | null;
-    sessionInvalidReason: SessionInvalidReason | null;
-}
-
 export function buildCallHeaders(
     options: CallOptions | undefined,
-    ctxWallet: { address: string | null; chainId: number | null },
+    ctxWallet: { address: string | null; network: NetworkId | null },
     ctxToken: string | null,
 ) {
-    // When the caller explicitly passes `composeKey: null`, force the raw x402
+    // When the caller explicitly passes `key: null`, force the raw x402
     // path by suppressing the instance-level token. Any other value (string or
     // undefined) falls back to the instance token.
     const tokenResolved = options?.paymentMode === "x402"
         ? null
-        : options && "composeKey" in options
-            ? options.composeKey
+        : options && "key" in options
+            ? options.key
             : ctxToken;
 
     return {
         userAddress: options?.userAddress ?? ctxWallet.address ?? undefined,
-        chainId: options?.chainId ?? ctxWallet.chainId ?? undefined,
-        composeKey: tokenResolved ?? undefined,
+        network: options?.network ?? ctxWallet.network ?? undefined,
+        key: tokenResolved ?? undefined,
         paymentSignature: options?.paymentSignature ? encodePaymentSignature(options.paymentSignature) : undefined,
         x402MaxAmountWei: options?.x402MaxAmountWei,
         idempotencyKey: options?.idempotencyKey,
-        composeRunId: options?.composeRunId,
+        runId: options?.runId,
     };
 }
 
@@ -134,7 +111,7 @@ async function buildX402RetryConfig(
     if (!(error instanceof PaymentRequiredError) || !error.paymentRequired) {
         return null;
     }
-    if (resolvePaymentMode(options) === "composeKey") {
+    if (resolvePaymentMode(options) === "key") {
         return null;
     }
     const signer = resolveX402Signer(ctx, options);
@@ -151,7 +128,7 @@ async function buildX402RetryConfig(
         url: error.paymentRequired.resource.url,
         body: config.body,
         userAddress: options?.userAddress ?? wallet.address,
-        chainId: options?.chainId ?? wallet.chainId,
+        network: options?.network ?? wallet.network,
         maxAmountWei: options?.x402MaxAmountWei,
     });
 
@@ -159,7 +136,7 @@ async function buildX402RetryConfig(
         ...config,
         headers: {
             ...(config.headers ?? {}),
-            composeKey: null,
+            key: null,
             paymentSignature: encodePaymentSignature(signed),
         },
     };
@@ -181,7 +158,7 @@ function suppressKey(config: RequestOptions): RequestOptions {
         ...config,
         headers: {
             ...(config.headers ?? {}),
-            composeKey: null,
+            key: null,
             paymentSignature: undefined,
         },
     };
@@ -241,10 +218,6 @@ export async function requestResponseWithPayment<T>(
     }
 }
 
-function isReceiptEvent(event: string | undefined): boolean {
-    return event === "receipt" || event === "receipt";
-}
-
 /**
  * Read the response header / body pair produced by a billable call, extract
  * receipt + budget + invalid-reason, emit them on the SDK event bus, and
@@ -286,7 +259,7 @@ function emitStreamingEvents(
     if (receipt) {
         ctx.events.emit("receipt", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             receipt,
             requestId,
             source: "stream",
@@ -295,7 +268,7 @@ function emitStreamingEvents(
     if (budget) {
         ctx.events.emit("budget", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             snapshot: budget,
             requestId,
         });
@@ -303,7 +276,7 @@ function emitStreamingEvents(
     if (sessionInvalidReason) {
         ctx.events.emit("sessionInvalid", {
             userAddress: walletCtx.address,
-            chainId: walletCtx.chainId,
+            network: walletCtx.network,
             reason: sessionInvalidReason,
             requestId,
         });
@@ -314,66 +287,6 @@ function emitStreamingEvents(
 // Lazy-loaded to avoid a circular import through instrumentation.ts -> budget.ts
 // (budget.ts is a pure leaf, so we just import it directly).
 import * as budgetExtractor from "@compose-market/core/sse/budget";
-
-/**
- * Async iterable returned by `inference.responses.stream(...)`. Exposes
- * `.final()` for consumers that
- * want the reassembled final object + receipt without iterating manually.
- *
- * `for await (const chunk of stream) { ... }` consumes chunks; the generator's
- * return value is captured internally so a subsequent `await stream.final()`
- * resolves to the typed final object even when the caller drove iteration.
- */
-export class StreamIterator<Chunk, Final> implements AsyncIterable<Chunk> {
-    private readonly iterator: AsyncGenerator<Chunk, Final, void>;
-    private finalResult: Final | null = null;
-    private finalSettled = false;
-    private finalPromise: Promise<Final> | null = null;
-
-    constructor(iterator: AsyncGenerator<Chunk, Final, void>) {
-        this.iterator = iterator;
-    }
-
-    [Symbol.asyncIterator](): AsyncIterator<Chunk, void, void> {
-        const self = this;
-        return {
-            next: async (): Promise<IteratorResult<Chunk, void>> => {
-                const r = await self.iterator.next();
-                if (r.done) {
-                    self.finalResult = r.value;
-                    self.finalSettled = true;
-                    return { done: true, value: undefined };
-                }
-                return { done: false, value: r.value };
-            },
-            return: async (): Promise<IteratorResult<Chunk, void>> => {
-                const r = await self.iterator.return(undefined as unknown as Final);
-                if (r.done) {
-                    self.finalResult = r.value;
-                    self.finalSettled = true;
-                }
-                return { done: true, value: undefined };
-            },
-        };
-    }
-
-    async final(): Promise<Final> {
-        if (this.finalSettled) return this.finalResult as Final;
-        if (this.finalPromise) return this.finalPromise;
-
-        this.finalPromise = (async () => {
-            let last: IteratorResult<Chunk, Final>;
-            do {
-                last = await this.iterator.next();
-            } while (!last.done);
-            this.finalResult = last.value;
-            this.finalSettled = true;
-            return last.value;
-        })();
-
-        return this.finalPromise;
-    }
-}
 
 function mergeSignals(a: AbortSignal | undefined, b: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
     if (!a) return { signal: b, cleanup: () => { } };
@@ -429,9 +342,8 @@ class ResponsesNamespace {
     stream(
         params: ResponsesCreateParams,
         options?: CallOptions,
-    ): StreamIterator<ModelEvent, ResponsesStreamFinalResult> {
-        const iterator = streamResponses(this.client, this.ctx, params, options);
-        return new StreamIterator(iterator);
+    ): AsyncGenerator<RunEvent, StreamResult, void> {
+        return streamResponses(this.client, this.ctx, params, options);
     }
 
     async get(responseId: string, options?: CallOptions): Promise<ResponseObject> {
@@ -488,7 +400,7 @@ async function* streamResponses(
     ctx: InferenceContext,
     params: ResponsesCreateParams,
     options: CallOptions | undefined,
-): AsyncGenerator<ModelEvent, ResponsesStreamFinalResult, void> {
+): AsyncGenerator<RunEvent, StreamResult, void> {
     const timeoutController = new AbortController();
     const timeoutMs = options?.timeoutMs ?? 10 * 60 * 1000;
     const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
@@ -515,209 +427,14 @@ async function* streamResponses(
         throw new Error({ code: "upstream_error", message: "Streaming response had no body" });
     }
 
-    let receipt: Receipt | null = null;
-    let lastCompleted: WireResponseStreamEvent | null = null;
-    let streamError: Error | null = null;
-    let sawDone = false;
-    let created: ResponseObject | null = null;
-    let textOutput = "";
-    const outputItems: ResponseOutputItem[] = [];
-    const toolCallAggregator = new Map<string, { id: string; name: string; arguments: string; index: number }>();
-    const toolCallIndexKeys = new Map<number, string>();
-
     try {
-        for await (const frame of parseSSEStream(response.body, { signal: requestSignal.signal })) {
-            if (isReceiptEvent(frame.event)) {
-                try { receipt = parseReceiptEvent(frame.data); } catch { /* ignore */ }
-                continue;
-            }
-            if (frame.event === "compose.error") {
-                try {
-                    const parsed = JSON.parse(frame.data) as { code?: string; message?: string };
-                    streamError = new Error({
-                        code: (parsed.code as never) ?? "upstream_error",
-                        message: parsed.message ?? "Stream error",
-                    });
-                } catch { /* ignore */ }
-                const decoded = decodeModelEvent(frame, { runId: options?.composeRunId });
-                if (decoded) yield decoded;
-                continue;
-            }
-            if (frame.data === "[DONE]") {
-                sawDone = true;
-                continue;
-            }
-            if (sawDone) continue;
-            if (frame.event !== "message") continue;
-
-            let parsed: WireResponseStreamEvent;
-            try {
-                parsed = JSON.parse(frame.data) as WireResponseStreamEvent;
-            } catch {
-                continue;
-            }
-
-            if (parsed.type === "response.created") {
-                created = parsed.response;
-            }
-
-            if (parsed.type === "response.output_text.delta") {
-                textOutput += parsed.delta;
-            }
-
-            if (parsed.type === "response.image_generation_call.completed") {
-                const url = `data:${parsed.mime_type || "image/png"};base64,${parsed.image_b64}`;
-                outputItems.push({
-                    type: "output_image",
-                    role: "assistant",
-                    image_url: url,
-                    mime_type: parsed.mime_type || "image/png",
-                    ...(parsed.revised_prompt ? { text: parsed.revised_prompt } : {}),
-                });
-            }
-
-            if (parsed.type === "response.output_item.completed") {
-                outputItems[parsed.output_index] = parsed.item;
-            }
-
-            if (parsed.type === "response.output_video.status" && parsed.status === "completed" && parsed.url) {
-                const existingIndex = outputItems.findIndex((item) => item.type === "output_video" && item.job_id === parsed.job_id);
-                const item: ResponseOutputItem = {
-                    type: "output_video",
-                    role: "assistant",
-                    job_id: parsed.job_id,
-                    status: parsed.status,
-                    video_url: parsed.url,
-                    ...(typeof parsed.progress === "number" ? { progress: parsed.progress } : {}),
-                };
-                if (existingIndex >= 0) outputItems[existingIndex] = { ...outputItems[existingIndex], ...item };
-                else outputItems.push(item);
-            }
-
-            // Assemble tool_call + tool_call.delta frames so the final result
-            // carries ready-to-consume `{id,name,arguments}` entries.
-            if (parsed.type === "response.tool_call") {
-                const tc = parsed.tool_call;
-                if (tc && tc.id) {
-                    const existing = toolCallAggregator.get(tc.id) ?? {
-                        id: tc.id,
-                        name: tc.name ?? "",
-                        arguments: tc.arguments ?? "",
-                        index: toolCallAggregator.size,
-                    };
-                    if (tc.name) existing.name = tc.name;
-                    if (tc.arguments) existing.arguments = tc.arguments;
-                    toolCallAggregator.set(tc.id, existing);
-                    const walletCtx = ctx.getWalletMaybe();
-                    ctx.events.emit("toolCallStart", {
-                        userAddress: walletCtx.address,
-                        chainId: walletCtx.chainId,
-                        requestId: response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id"),
-                        source: "responses",
-                        toolCallId: existing.id,
-                        toolName: existing.name,
-                        summary: existing.arguments,
-                        arguments: existing.arguments,
-                    });
-                }
-            }
-
-            if (parsed.type === "response.tool_call.delta") {
-                const delta = parsed.delta;
-                if (delta) {
-                    const idx = parsed.index;
-                    const previousKey = toolCallIndexKeys.get(idx) ?? String(idx);
-                    const key = delta.id ?? previousKey;
-                    const existing = toolCallAggregator.get(key)
-                        ?? (delta.id ? toolCallAggregator.get(previousKey) : undefined)
-                        ?? {
-                        id: delta.id ?? `call_${idx}`,
-                        name: "",
-                        arguments: "",
-                        index: idx,
-                    };
-                    if (delta.id) existing.id = delta.id;
-                    if (delta.name) existing.name += delta.name;
-                    if (delta.arguments) existing.arguments += delta.arguments;
-                    toolCallAggregator.set(key, existing);
-                    if (delta.id) {
-                        toolCallIndexKeys.set(idx, key);
-                        if (previousKey !== key) toolCallAggregator.delete(previousKey);
-                    }
-                }
-            }
-
-            if (parsed.type === "response.completed") {
-                lastCompleted = parsed;
-                // Emit toolCallEnd for every aggregated tool call — responses
-                // API doesn't have a per-tool end event, so the completion
-                // frame is the natural terminal point.
-                const walletCtx = ctx.getWalletMaybe();
-                const requestId = response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id");
-                for (const aggregated of toolCallAggregator.values()) {
-                    ctx.events.emit("toolCallEnd", {
-                        userAddress: walletCtx.address,
-                        chainId: walletCtx.chainId,
-                        requestId,
-                        source: "responses",
-                        toolCallId: aggregated.id,
-                        toolName: aggregated.name,
-                        summary: aggregated.arguments,
-                        arguments: aggregated.arguments,
-                        failed: false,
-                    });
-                }
-            }
-            const responseId = "response_id" in parsed ? parsed.response_id : "response" in parsed ? parsed.response.id : undefined;
-            const model = "model" in parsed ? parsed.model : "response" in parsed ? parsed.response.model : undefined;
-            const decoded = decodeModelEvent(parsed, { runId: options?.composeRunId, responseId, model });
-            if (decoded) yield decoded;
-        }
-
-        if (streamError) throw streamError;
-
-        const compactOutput = outputItems.filter((item): item is ResponseOutputItem => Boolean(item));
-        if (textOutput && !compactOutput.some((item) => item.type === "output_text")) {
-            compactOutput.unshift({ type: "output_text", role: "assistant", text: textOutput });
-        }
-
-        const finalResponse: ResponseObject | null = lastCompleted
-            ? {
-                id: lastCompleted.response_id,
-                object: "response",
-                created_at: created?.created_at ?? Math.floor(Date.now() / 1000),
-                status: "completed",
-                model: lastCompleted.model,
-                output: compactOutput,
-                ...(lastCompleted.usage
-                    ? {
-                        usage: {
-                            input_tokens: lastCompleted.usage.input_tokens,
-                            output_tokens: lastCompleted.usage.output_tokens,
-                            total_tokens: lastCompleted.usage.total_tokens,
-                        },
-                    }
-                    : {}),
-            }
-            : created
-                ? { ...created, output: compactOutput }
-                : null;
-
         const requestId = response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id");
-        const { budget, sessionInvalidReason } = emitStreamingEvents(ctx, response, receipt, requestId);
-
-        const toolCalls = Array.from(toolCallAggregator.values())
-            .sort((a, b) => a.index - b.index)
-            .map(({ id, name, arguments: args }) => ({ id, name, arguments: args }));
-
-        return {
-            response: finalResponse,
-            toolCalls,
-            receipt,
-            requestId,
-            budget,
-            sessionInvalidReason,
-        };
+        const result = yield* streamEvents(response.body, {
+            ...(options?.runId ? { runId: options.runId, rootId: options.runId } : {}),
+            signal: requestSignal.signal,
+        });
+        emitStreamingEvents(ctx, response, result.receipt ?? null, requestId);
+        return result;
     } finally {
         clearTimeout(timer);
         requestSignal.cleanup();
@@ -730,7 +447,7 @@ async function* streamResponses(
 // Top-level inference resource
 // ---------------------------------------------------------------------------
 
-export class InferenceResource {
+export class Inference {
     readonly responses: ResponsesNamespace;
 
     constructor(

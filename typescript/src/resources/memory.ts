@@ -24,6 +24,7 @@
  * extraction. The SDK is a thin transport.
  */
 import type { APIPromise, HttpClient, RequestOptions } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import type {
     AgentMemoryContextParams,
     AgentMemoryContextResponse,
@@ -52,8 +53,8 @@ import type {
 } from "../types/index.js";
 import { BadRequestError } from "../errors.js";
 
-export interface MemoryResourceContext {
-    getWalletMaybe: () => { address: string | null; chainId: number | null };
+export interface MemoryContext {
+    getWalletMaybe: () => { address: string | null; network: NetworkId | null };
     getTokenMaybe: () => string | null;
 }
 
@@ -97,10 +98,10 @@ export interface MemoryShorthandOptions {
     request?: MemoryRequestOptions;
 }
 
-export class MemoryResource {
+export class Memory {
     constructor(
         private readonly client: HttpClient,
-        private readonly ctx: MemoryResourceContext,
+        private readonly ctx: MemoryContext,
     ) { }
 
     /**
@@ -420,9 +421,9 @@ export class MemoryResource {
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             headers: {
-                composeKey: token ?? undefined,
+                key: token ?? undefined,
                 userAddress: wallet.address ?? undefined,
-                chainId: wallet.chainId ?? undefined,
+                network: wallet.network ?? undefined,
                 idempotencyKey: options.idempotencyKey,
             },
             doNotRetry,

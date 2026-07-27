@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     DispenserCheckResponse,
@@ -9,7 +10,7 @@ import type {
 } from "../types/index.js";
 
 interface DispenserContext {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
 }
 
 interface DispenserRequestOptions {
@@ -34,16 +35,16 @@ export class DispenserResource {
     claim(input: DispenserClaimInput = {}, options: DispenserRequestOptions = {}): APIPromise<DispenserClaimResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const resolvedAddress = address(input, wallet.address);
-        const chainId = input.chainId ?? wallet.chainId;
-        if (chainId === null || chainId === undefined) {
-            throw new BadRequestError({ message: "chainId is required. Attach a wallet or pass chainId." });
+        const network = input.network ?? wallet.network;
+        if (network === null || network === undefined) {
+            throw new BadRequestError({ message: "network is required. Attach a wallet or pass network." });
         }
         return this.client.request<DispenserClaimResponse>({
             method: "POST",
             path: "/api/dispenser/claim",
             body: {
                 address: resolvedAddress,
-                chainId,
+                network,
             },
             signal: options.signal,
             timeoutMs: options.timeoutMs,
@@ -52,16 +53,16 @@ export class DispenserResource {
     }
 
     status(options?: DispenserRequestOptions): APIPromise<DispenserStatusResponse>;
-    status(chainId: number, options?: DispenserRequestOptions): APIPromise<DispenserStatusByChainResponse>;
+    status(network: NetworkId, options?: DispenserRequestOptions): APIPromise<DispenserStatusByChainResponse>;
     status(
-        chainIdOrOptions?: number | DispenserRequestOptions,
+        networkOrOptions?: NetworkId | DispenserRequestOptions,
         maybeOptions: DispenserRequestOptions = {},
     ): APIPromise<DispenserStatusResponse | DispenserStatusByChainResponse> {
-        const chainId = typeof chainIdOrOptions === "number" ? chainIdOrOptions : undefined;
-        const options = typeof chainIdOrOptions === "number" ? maybeOptions : chainIdOrOptions ?? {};
+        const network = typeof networkOrOptions === "string" ? networkOrOptions : undefined;
+        const options = typeof networkOrOptions === "string" ? maybeOptions : networkOrOptions ?? {};
         return this.client.request<DispenserStatusResponse | DispenserStatusByChainResponse>({
             method: "GET",
-            path: chainId === undefined ? "/api/dispenser/status" : `/api/dispenser/status/${encodeURIComponent(chainId)}`,
+            path: network === undefined ? "/api/dispenser/status" : `/api/dispenser/status/${encodeURIComponent(network)}`,
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });

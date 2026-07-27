@@ -1,4 +1,5 @@
 import type { APIPromise, HttpClient } from "../http.js";
+import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
 import type {
     AccountConnectInput,
@@ -18,7 +19,7 @@ import type {
 } from "../types/index.js";
 
 interface Context {
-    getWalletMaybe(): { address: string | null; chainId: number | null };
+    getWalletMaybe(): { address: string | null; network: NetworkId | null };
     getTokenMaybe(): string | null;
 }
 
@@ -52,14 +53,14 @@ function account(input: { connectedAccountId?: string }): string {
 function headers(ctx: Context, userAddress?: string) {
     const wallet = ctx.getWalletMaybe();
     return {
-        composeKey: ctx.getTokenMaybe() ?? undefined,
+        key: ctx.getTokenMaybe() ?? undefined,
         userAddress: userAddress ?? wallet.address ?? undefined,
-        chainId: wallet.chainId ?? undefined,
+        network: wallet.network ?? undefined,
     };
 }
 
 export class AccountToolkitsResource {
-    constructor(private readonly client: HttpClient) {}
+    constructor(private readonly client: HttpClient) { }
 
     list(input: AccountToolkitsInput = {}, options: Options = {}): APIPromise<AccountToolkitsResponse> {
         return this.client.request<AccountToolkitsResponse>({
