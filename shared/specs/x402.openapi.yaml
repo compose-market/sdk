@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose x402
-  version: 0.8.9
+  version: 0.8.23
   summary: x402 settlement, Compose Keys, sessions, payments, and facilitator contracts.
   description: |
     Canonical contract for Compose x402 settlement, reusable Compose Keys,
@@ -18,7 +18,7 @@ servers:
 tags:
 - name: health
 - name: x402
-- name: compose-keys
+- name: keys
 - name: payments
 - name: feedback
 security: []
@@ -58,7 +58,7 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/FacilitatorChainsResponse"
+                "$ref": "#/components/schemas/FacilitatorNetworksResponse"
   "/api/x402/facilitator/verify":
     post:
       tags:
@@ -105,11 +105,11 @@ paths:
   "/api/session":
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: session_get_active
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       responses:
         '200':
           description: Active Compose Key session metadata, including the active
@@ -123,7 +123,7 @@ paths:
   "/api/session/events":
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: session_events_subscribe
       parameters:
       - name: userAddress
@@ -131,12 +131,11 @@ paths:
         required: true
         schema:
           "$ref": "#/components/schemas/WalletAddress"
-      - name: chainId
+      - name: network
         in: query
         required: true
         schema:
-          type: integer
-          minimum: 1
+          type: string
       responses:
         '200':
           description: Server-sent session-active and session-expired frames.
@@ -147,11 +146,11 @@ paths:
   "/api/keys":
     post:
       tags:
-      - compose-keys
+      - keys
       operationId: create
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       requestBody:
         required: true
         content:
@@ -171,11 +170,11 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: list
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       responses:
         '200':
           description: Keys owned by the wallet.
@@ -202,7 +201,7 @@ paths:
         minLength: 1
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: get
       security:
       - KeyAuth: []
@@ -219,7 +218,7 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
     delete:
       tags:
-      - compose-keys
+      - keys
       operationId: revoke
       security:
       - KeyAuth: []
@@ -250,7 +249,7 @@ paths:
       - X402Payment: []
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
-      - "$ref": "#/components/parameters/ChainIdHeaderOptional"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
       - "$ref": "#/components/parameters/X402MaxAmountWeiHeader"
       requestBody:
         required: true
@@ -369,7 +368,7 @@ paths:
       - {}
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
-      - "$ref": "#/components/parameters/ChainIdHeaderOptional"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
       requestBody:
         required: true
         content:
@@ -438,7 +437,7 @@ components:
     KeyAuth:
       type: http
       scheme: bearer
-      bearerFormat: compose-key
+      bearerFormat: key
       description: "`Authorization: Bearer compose-<jwt>`."
     X402Payment:
       type: apiKey
@@ -458,20 +457,18 @@ components:
       required: false
       schema:
         "$ref": "#/components/schemas/WalletAddress"
-    ChainIdHeader:
-      name: x-chain-id
+    NetworkHeader:
+      name: x-network-id
       in: header
       required: true
       schema:
-        type: integer
-        minimum: 1
-    ChainIdHeaderOptional:
-      name: x-chain-id
+        type: string
+    NetworkHeaderOptional:
+      name: x-network-id
       in: header
       required: false
       schema:
-        type: integer
-        minimum: 1
+        type: string
     X402MaxAmountWeiHeader:
       name: x-x402-max-amount-wei
       in: header
@@ -533,11 +530,12 @@ components:
       pattern: "^0x[a-fA-F0-9]{40}$"
       examples:
       - '0x1111111111111111111111111111111111111111'
-    ChainNetwork:
+    Network:
       type: string
-      pattern: "^eip155:[0-9]+$"
+      pattern: "^(?:eip155:[1-9][0-9]*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$"
       examples:
       - eip155:43113
+      - solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1
     HealthResponse:
       type: object
       additionalProperties: true
@@ -590,7 +588,7 @@ components:
           - exact
           - upto
         network:
-          "$ref": "#/components/schemas/ChainNetwork"
+          "$ref": "#/components/schemas/Network"
         amount:
           "$ref": "#/components/schemas/AtomicAmount"
         asset:
@@ -700,7 +698,7 @@ components:
         transaction:
           type: string
         network:
-          "$ref": "#/components/schemas/ChainNetwork"
+          "$ref": "#/components/schemas/Network"
         amount:
           "$ref": "#/components/schemas/AtomicAmount"
     FeedbackTargetType:
@@ -752,9 +750,8 @@ components:
           type: string
         runId:
           type: string
-        chainId:
-          type: integer
-          minimum: 1
+        network:
+          type: string
         modelId:
           type: string
         provider:
@@ -778,7 +775,7 @@ components:
           additionalProperties: false
           properties:
             network:
-              "$ref": "#/components/schemas/ChainNetwork"
+              "$ref": "#/components/schemas/Network"
             txHash:
               type: string
             finalAmountWei:
@@ -986,24 +983,21 @@ components:
             type: array
             items:
               type: string
-    FacilitatorChain:
+    FacilitatorNetwork:
       type: object
       required:
-      - chainId
-      - name
       - network
+      - name
       - isTestnet
       - usdcAddress
       - schemes
       - asset
       - decimals
       properties:
-        chainId:
-          type: integer
+        network:
+          type: string
         name:
           type: string
-        network:
-          "$ref": "#/components/schemas/ChainNetwork"
         shortName:
           type: string
         isTestnet:
@@ -1025,17 +1019,17 @@ components:
           const: USDC
         decimals:
           const: 6
-    FacilitatorChainsResponse:
+    FacilitatorNetworksResponse:
       type: object
       required:
-      - chains
-      - defaultChainId
+      - networks
+      - defaultNetwork
       properties:
-        chains:
+        networks:
           type: array
           items:
-            "$ref": "#/components/schemas/FacilitatorChain"
-        defaultChainId:
+            "$ref": "#/components/schemas/FacilitatorNetwork"
+        defaultNetwork:
           type: integer
     KeyPurpose:
       type: string
@@ -1048,7 +1042,7 @@ components:
       - budgetLimit
       - expiresAt
       - purpose
-      - chainId
+      - network
       properties:
         budgetLimit:
           "$ref": "#/components/schemas/AtomicAmount"
@@ -1057,9 +1051,8 @@ components:
           minimum: 1
         purpose:
           "$ref": "#/components/schemas/KeyPurpose"
-        chainId:
-          type: integer
-          minimum: 1
+        network:
+          type: string
         name:
           type: string
     KeyCreateResponse:
@@ -1073,7 +1066,7 @@ components:
       - budgetRemaining
       - createdAt
       - expiresAt
-      - chainId
+      - network
       properties:
         keyId:
           type: string
@@ -1092,8 +1085,8 @@ components:
           type: integer
         expiresAt:
           type: integer
-        chainId:
-          type: integer
+        network:
+          type: string
         name:
           type: string
     KeyRecord:
@@ -1129,8 +1122,8 @@ components:
           type: integer
         name:
           type: string
-        chainId:
-          type: integer
+        network:
+          type: string
     ActiveSessionMetadata:
       type: object
       required:
@@ -1154,8 +1147,8 @@ components:
           "$ref": "#/components/schemas/AtomicAmount"
         expiresAt:
           type: integer
-        chainId:
-          type: integer
+        network:
+          type: string
         name:
           type: string
         status:

@@ -1,0 +1,385 @@
+---
+openapi: 3.1.0
+info:
+  title: Compose Blockchain
+  version: 0.8.23
+  summary: Manowar contract and Solana program builder contracts.
+  description: |
+    Canonical schema contract for the Compose Manowar product blockchain layer.
+    This spec describes local SDK builder inputs and outputs for EVM contracts
+    and Solana programs.
+jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
+tags:
+  - name: Agentic Web3
+    description: |
+      The Agentic Web3 namespace for EVM and Solana builders.
+  - name: Solidity contracts
+    description: |
+      EVM smart contracts for building agents and workflows.
+  - name: Solana programs
+    description: |
+      Solana programs for building agents and workflows.
+  - name: ERC8004
+    description: |
+      ERC-8004 tokenized agents standard.
+security: []
+paths:
+  "/blockchain/evm/mint-agent/build":
+    post:
+      tags: [evm-builders]
+      operationId: evm_mint_agent_build
+      summary: Build an EVM mintAgent operation.
+      description: Local SDK operation builder. The response contains ABI call metadata and calldata.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvmMintAgentBuildRequest"
+      responses:
+        "200":
+          description: Prepared EVM operation envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvmOperation"
+  "/blockchain/evm/mint-workflow/build":
+    post:
+      tags: [evm-builders]
+      operationId: evm_mint_workflow_build
+      summary: Build an EVM mintWorkflow operation.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EvmMintWorkflowBuildRequest"
+      responses:
+        "200":
+          description: Prepared EVM operation envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EvmOperation"
+  "/blockchain/solana/identity/mint/build":
+    post:
+      tags: [solana-builders]
+      operationId: solana_identity_mint_build
+      summary: Build Solana identity Mint instruction inputs.
+      description: Local SDK operation builder for the identity program's Mint variant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolanaIdentityMintBuildRequest"
+      responses:
+        "200":
+          description: Prepared Solana instruction envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolanaOperation"
+  "/blockchain/solana/market/mint-workflow/build":
+    post:
+      tags: [solana-builders]
+      operationId: solana_market_mint_workflow_build
+      summary: Build Solana market MintWorkflow instruction inputs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SolanaMarketMintWorkflowBuildRequest"
+      responses:
+        "200":
+          description: Prepared Solana instruction envelope.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SolanaOperation"
+components:
+  schemas:
+    NetworkId:
+      type: string
+      description: CAIP-2 network identifier.
+      examples: ["eip155:43113", "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1"]
+    Hex:
+      type: string
+      pattern: "^0x[0-9a-fA-F]*$"
+    Bytes32:
+      type: string
+      pattern: "^0x[0-9a-fA-F]{64}$"
+    EvmAddress:
+      type: string
+      pattern: "^0x[0-9a-fA-F]{40}$"
+    SolanaAddress:
+      type: string
+      minLength: 32
+      maxLength: 44
+      description: Base58 Solana address.
+    AtomicAmount:
+      type: string
+      pattern: "^[0-9]+$"
+      description: Integer token amount in atomic units, encoded as decimal string.
+    ManowarContractName:
+      type: string
+      enum:
+        - AgentFactory
+        - Workflow
+        - Clone
+        - Warp
+        - RFA
+        - Lease
+        - Reputation
+        - Validation
+        - Royalties
+        - Distributor
+        - Delegation
+        - AgentManager
+        - Utils
+    ManowarEvmDeployment:
+      type: object
+      additionalProperties: false
+      properties:
+        contracts:
+          type: object
+          additionalProperties:
+            $ref: "#/components/schemas/EvmAddress"
+    ManowarSolanaDeployment:
+      type: object
+      additionalProperties: false
+      required: [identityProgramId, reputationProgramId, validationProgramId, marketProgramId]
+      properties:
+        identityProgramId:
+          $ref: "#/components/schemas/SolanaAddress"
+        reputationProgramId:
+          $ref: "#/components/schemas/SolanaAddress"
+        validationProgramId:
+          $ref: "#/components/schemas/SolanaAddress"
+        marketProgramId:
+          $ref: "#/components/schemas/SolanaAddress"
+    ManowarDeploymentConfig:
+      type: object
+      additionalProperties: false
+      required: [network]
+      properties:
+        network:
+          $ref: "#/components/schemas/NetworkId"
+        evm:
+          $ref: "#/components/schemas/ManowarEvmDeployment"
+        solana:
+          $ref: "#/components/schemas/ManowarSolanaDeployment"
+    EvmOperation:
+      type: object
+      additionalProperties: false
+      required: [kind, network, contractName, to, functionName, args, data]
+      properties:
+        kind:
+          const: evm
+        network:
+          $ref: "#/components/schemas/NetworkId"
+        contractName:
+          $ref: "#/components/schemas/ManowarContractName"
+        to:
+          $ref: "#/components/schemas/EvmAddress"
+        functionName:
+          type: string
+        args:
+          type: array
+          items: {}
+        data:
+          $ref: "#/components/schemas/Hex"
+    SolanaAccountMeta:
+      type: object
+      additionalProperties: false
+      required: [address, role]
+      properties:
+        address:
+          $ref: "#/components/schemas/SolanaAddress"
+        role:
+          type: string
+          enum: [readonly, writable, readonly-signer, writable-signer]
+    SolanaInstruction:
+      type: object
+      additionalProperties: false
+      required: [programAddress, accounts, data]
+      properties:
+        programAddress:
+          $ref: "#/components/schemas/SolanaAddress"
+        accounts:
+          type: array
+          items:
+            $ref: "#/components/schemas/SolanaAccountMeta"
+        data:
+          type: string
+          contentEncoding: base64
+    SolanaOperation:
+      type: object
+      additionalProperties: false
+      required: [kind, network, programName, instructions]
+      properties:
+        kind:
+          const: solana
+        network:
+          $ref: "#/components/schemas/NetworkId"
+        programName:
+          type: string
+          enum: [identity, market, reputation, validation]
+        instructions:
+          type: array
+          items:
+            $ref: "#/components/schemas/SolanaInstruction"
+    EvmMintAgentBuildRequest:
+      type: object
+      additionalProperties: false
+      required: [deployment, dnaHash, licenses, licensePrice, cloneable, agentCardUri]
+      properties:
+        deployment:
+          $ref: "#/components/schemas/ManowarDeploymentConfig"
+        dnaHash:
+          $ref: "#/components/schemas/Bytes32"
+        licenses:
+          $ref: "#/components/schemas/AtomicAmount"
+        licensePrice:
+          $ref: "#/components/schemas/AtomicAmount"
+        creatorFee:
+          $ref: "#/components/schemas/AtomicAmount"
+        cloneable:
+          type: boolean
+        agentCardUri:
+          type: string
+    EvmMintWorkflowBuildRequest:
+      type: object
+      additionalProperties: false
+      required: [deployment, params, agentIds]
+      properties:
+        deployment:
+          $ref: "#/components/schemas/ManowarDeploymentConfig"
+        params:
+          $ref: "#/components/schemas/WorkflowMintParams"
+        agentIds:
+          type: array
+          items:
+            $ref: "#/components/schemas/AtomicAmount"
+    WorkflowMintParams:
+      type: object
+      additionalProperties: false
+      required: [title, description, banner, workflowCardUri, units, leaseEnabled, leaseDuration, leasePercent, hasCoordinator, coordinatorModel]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        banner:
+          type: string
+        workflowCardUri:
+          type: string
+        units:
+          $ref: "#/components/schemas/AtomicAmount"
+        leaseEnabled:
+          type: boolean
+        leaseDuration:
+          $ref: "#/components/schemas/AtomicAmount"
+        leasePercent:
+          type: integer
+          minimum: 0
+          maximum: 20
+        hasCoordinator:
+          type: boolean
+        coordinatorModel:
+          type: string
+    SolanaIdentityMintBuildRequest:
+      type: object
+      additionalProperties: false
+      required: [deployment, nextAgentId, owner, rentPayer, dnaHash, licenses, licensePrice, cloneable, uri]
+      properties:
+        deployment:
+          $ref: "#/components/schemas/ManowarDeploymentConfig"
+        nextAgentId:
+          $ref: "#/components/schemas/AtomicAmount"
+        owner:
+          $ref: "#/components/schemas/SolanaAddress"
+        rentPayer:
+          $ref: "#/components/schemas/SolanaAddress"
+        dnaHash:
+          $ref: "#/components/schemas/Bytes32"
+        licenses:
+          $ref: "#/components/schemas/AtomicAmount"
+        licensePrice:
+          $ref: "#/components/schemas/AtomicAmount"
+        creatorFee:
+          $ref: "#/components/schemas/AtomicAmount"
+        cloneable:
+          type: boolean
+        uri:
+          type: string
+    SolanaMarketMintWorkflowBuildRequest:
+      type: object
+      additionalProperties: false
+      required: [deployment, nextWorkflowId, owner, rentPayer, tokenProgram, payerToken, treasuryToken, params]
+      properties:
+        deployment:
+          $ref: "#/components/schemas/ManowarDeploymentConfig"
+        nextWorkflowId:
+          $ref: "#/components/schemas/AtomicAmount"
+        owner:
+          $ref: "#/components/schemas/SolanaAddress"
+        rentPayer:
+          $ref: "#/components/schemas/SolanaAddress"
+        tokenProgram:
+          $ref: "#/components/schemas/SolanaAddress"
+        payerToken:
+          $ref: "#/components/schemas/SolanaAddress"
+        treasuryToken:
+          $ref: "#/components/schemas/SolanaAddress"
+        params:
+          $ref: "#/components/schemas/WorkflowMintParams"
+    U64IndexAccount:
+      type: object
+      additionalProperties: false
+      required: [version, page, total, values]
+      properties:
+        version:
+          type: integer
+        page:
+          type: integer
+        total:
+          $ref: "#/components/schemas/AtomicAmount"
+        values:
+          type: array
+          items:
+            $ref: "#/components/schemas/AtomicAmount"
+    AgentAccount:
+      type: object
+      additionalProperties: false
+      required: [version, agentId, owner, creator, dnaHash, licenses, licensesMinted, licensePrice, creatorFee, cloneable, isClone, parentAgentId, agentWallet, uri]
+      properties:
+        version:
+          type: integer
+        agentId:
+          $ref: "#/components/schemas/AtomicAmount"
+        owner:
+          $ref: "#/components/schemas/SolanaAddress"
+        creator:
+          $ref: "#/components/schemas/SolanaAddress"
+        dnaHash:
+          $ref: "#/components/schemas/Bytes32"
+        licenses:
+          $ref: "#/components/schemas/AtomicAmount"
+        licensesMinted:
+          $ref: "#/components/schemas/AtomicAmount"
+        licensePrice:
+          $ref: "#/components/schemas/AtomicAmount"
+        creatorFee:
+          $ref: "#/components/schemas/AtomicAmount"
+        cloneable:
+          type: boolean
+        isClone:
+          type: boolean
+        parentAgentId:
+          $ref: "#/components/schemas/AtomicAmount"
+        agentWallet:
+          $ref: "#/components/schemas/SolanaAddress"
+        uri:
+          type: string

@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Inference
-  version: 0.8.9
+  version: 0.8.23
   summary: Model discovery and Responses API contracts.
   description: |
     Canonical contract for Compose model discovery and Responses-only model execution. Payment and session primitives are owned by the
@@ -215,7 +215,7 @@ paths:
       - X402Payment: []
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
-      - "$ref": "#/components/parameters/ChainIdHeaderOptional"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
       - "$ref": "#/components/parameters/X402MaxAmountWeiHeader"
       - "$ref": "#/components/parameters/IdempotencyKeyHeader"
       requestBody:
@@ -301,7 +301,7 @@ components:
     KeyAuth:
       type: http
       scheme: bearer
-      bearerFormat: compose-key
+      bearerFormat: key
       description: "`Authorization: Bearer compose-<jwt>`."
     X402Payment:
       type: apiKey
@@ -315,12 +315,12 @@ components:
       required: false
       schema:
         "$ref": "#/components/schemas/WalletAddress"
-    ChainIdHeaderOptional:
-      name: x-chain-id
+    NetworkHeaderOptional:
+      name: x-network-id
       in: header
       required: false
       schema:
-        type: integer
+        type: string
         minimum: 1
     X402MaxAmountWeiHeader:
       name: x-x402-max-amount-wei
@@ -423,9 +423,10 @@ components:
       - '0x1111111111111111111111111111111111111111'
     ChainNetwork:
       type: string
-      pattern: "^eip155:[0-9]+$"
+      pattern: "^(?:eip155:[1-9][0-9]*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$"
       examples:
       - eip155:43113
+      - solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1
     HealthResponse:
       type: object
       additionalProperties: true
@@ -967,6 +968,127 @@ components:
           items:
             type: object
             additionalProperties: true
+    ResponsesFunctionTool:
+      type: object
+      required:
+      - type
+      - name
+      additionalProperties: false
+      properties:
+        type:
+          const: function
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+        strict:
+          type: boolean
+    ResponsesNamedToolChoice:
+      type: object
+      required:
+      - type
+      - name
+      additionalProperties: false
+      properties:
+        type:
+          const: function
+        name:
+          type: string
+    ResponsesToolChoice:
+      oneOf:
+      - type: string
+        enum:
+        - none
+        - auto
+        - required
+      - "$ref": "#/components/schemas/ResponsesNamedToolChoice"
+    ResponsesMessageInputItem:
+      type: object
+      required:
+      - role
+      - content
+      additionalProperties: true
+      properties:
+        type:
+          const: message
+        role:
+          type: string
+          enum:
+          - system
+          - developer
+          - user
+          - assistant
+        content:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              type: object
+              additionalProperties: true
+    ResponsesFunctionCallInputItem:
+      type: object
+      required:
+      - id
+      - type
+      - call_id
+      - name
+      - arguments
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+        type:
+          const: function_call
+        call_id:
+          type: string
+        name:
+          type: string
+        arguments:
+          type: string
+        status:
+          type: string
+    ResponsesFunctionCallOutputInputItem:
+      type: object
+      required:
+      - type
+      - call_id
+      - output
+      additionalProperties: true
+      properties:
+        type:
+          const: function_call_output
+        call_id:
+          type: string
+        output: {}
+    ResponsesReasoningInputItem:
+      type: object
+      required:
+      - id
+      - type
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+        type:
+          const: reasoning
+        summary:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        encrypted_content:
+          type: string
+        status:
+          type: string
+    ResponsesInputItem:
+      oneOf:
+      - "$ref": "#/components/schemas/ResponsesMessageInputItem"
+      - "$ref": "#/components/schemas/ResponsesFunctionCallInputItem"
+      - "$ref": "#/components/schemas/ResponsesFunctionCallOutputInputItem"
+      - "$ref": "#/components/schemas/ResponsesReasoningInputItem"
     ResponsesCreateRequest:
       type: object
       required:
@@ -976,7 +1098,12 @@ components:
       properties:
         model:
           type: string
-        input: {}
+        input:
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              "$ref": "#/components/schemas/ResponsesInputItem"
         attachments:
           "$ref": "#/components/schemas/Attachments"
         attachment:
@@ -1004,9 +1131,9 @@ components:
         tools:
           type: array
           items:
-            type: object
-            additionalProperties: true
-        tool_choice: {}
+            "$ref": "#/components/schemas/ResponsesFunctionTool"
+        tool_choice:
+          "$ref": "#/components/schemas/ResponsesToolChoice"
         response_format:
           "$ref": "#/components/schemas/ResponseFormat"
         stream_options:
@@ -1077,6 +1204,7 @@ components:
           enum:
           - completed
           - in_progress
+          - incomplete
           - failed
           - cancelled
         model:
@@ -1084,8 +1212,7 @@ components:
         output:
           type: array
           items:
-            type: object
-            additionalProperties: true
+            "$ref": "#/components/schemas/ResponseOutputItem"
         usage:
           type: object
           additionalProperties: true
@@ -1098,10 +1225,63 @@ components:
           type: string
         receipt:
           "$ref": "#/components/schemas/ReceiptBody"
+    ResponseOutputItem:
+      type: object
+      required:
+      - type
+      additionalProperties: true
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+        status:
+          type: string
+        role:
+          type: string
+          enum:
+          - assistant
+        content:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        text:
+          type: string
+        call_id:
+          type: string
+        name:
+          type: string
+        arguments:
+          type: string
+        summary:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        encrypted_content:
+          type: string
+        image_url:
+          type: string
+        audio_url:
+          type: string
+        video_url:
+          type: string
+        embedding:
+          type: array
+          items:
+            type: number
+        job_id:
+          type: string
+        progress:
+          type: number
+        mime_type:
+          type: string
     ResponseEventStream:
-      description: SSE frames for response creation, text deltas, reasoning deltas,
-        tool calls, image partials, typed output items for text/image/audio/video/embedding,
-        video status, completion, `receipt`, and `compose.error`.
+      description: Semantic Responses SSE frames, including output-item lifecycles,
+        reasoning-summary deltas, interleaved function-call argument deltas keyed
+        by stable item IDs, terminal responses with complete ordered output, media
+        events, and the named `receipt` event.
       type: string
     ReceiptBody:
       type: object
@@ -1112,7 +1292,7 @@ components:
         line_items:
           type: array
           items:
-            "$ref": "#/components/schemas/ReceiptLineItem"
+            "$ref": "#/components/schemas/LineItem"
         provider_amount_wei:
           "$ref": "#/components/schemas/AtomicAmount"
         platform_fee_wei:
@@ -1125,7 +1305,7 @@ components:
           "$ref": "#/components/schemas/ChainNetwork"
         settled_at:
           type: integer
-    ReceiptLineItem:
+    LineItem:
       type: object
       required:
       - key
