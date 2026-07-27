@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Manowar
-  version: 0.8.9
+  version: 0.8.23
   summary: Agent, workflow, workspace, connector, and MCP execution contracts.
   description: |
     Canonical contract for Compose manowar loops: agents, workflows, workspace
@@ -55,7 +55,7 @@ paths:
           content:
             text/event-stream:
               schema:
-                "$ref": "#/components/schemas/AgentEventStream"
+                "$ref": "#/components/schemas/EventStream"
         '404':
           "$ref": "#/components/responses/ErrorResponse"
   "/agent/{walletAddress}/responses":
@@ -830,7 +830,7 @@ components:
           items:
             type: object
             additionalProperties: true
-    AgentEventStream:
+    EventStream:
       description: SSE frames for `thinking_start`, `thinking_end`, OpenAI-style text
         chunks, `tool_start`, `tool_end`, `error`, and `done`.
       type: string

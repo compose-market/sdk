@@ -1,6 +1,7 @@
 [workspace]
 resolver = "2"
 members = [
+    "blockchain",
     "core",
     "tools",
     "inference",
@@ -12,7 +13,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.8.9"
+version = "0.8.23"
 edition = "2021"
 license = "MIT"
 authors = ["Compose.Market"]

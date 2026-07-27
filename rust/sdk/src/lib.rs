@@ -1,3 +1,4 @@
+pub use compose_blockchain as blockchain;
 pub use compose_channels as channels;
 pub use compose_core as core;
 pub use compose_inference as inference;
@@ -60,5 +61,9 @@ impl ComposeSdk {
 
     pub fn channels(&self) -> channels::Client {
         channels::Client::new(self.config.clone())
+    }
+
+    pub fn blockchain(&self) -> blockchain::Client {
+        blockchain::Client::new(self.config.clone())
     }
 }

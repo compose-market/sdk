@@ -92,7 +92,7 @@ fn agent_stream_prepare_substitutes_path_params() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-agent".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        chain_id: Some(43113),
+        network: Some(43113),
         ..SdkConfig::default()
     });
 
@@ -241,7 +241,7 @@ fn responses_prepare_matches_ts_header_contract_and_x402_suppression() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-abc".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        chain_id: Some(43113),
+        network: Some(43113),
         ..SdkConfig::default()
     });
 
@@ -278,7 +278,7 @@ fn responses_prepare_matches_ts_header_contract_and_x402_suppression() {
         Some("0xabcdefabcdefabcdefabcdefabcdefabcdefabcd")
     );
     assert_eq!(
-        request.headers.get("x-chain-id").map(String::as_str),
+        request.headers.get("x-network-id").map(String::as_str),
         Some("43113")
     );
     assert_eq!(
@@ -333,7 +333,7 @@ fn non_json_prepare_matches_ts_header_contract_without_content_type() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-session".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        chain_id: Some(43113),
+        network: Some(43113),
         ..SdkConfig::default()
     });
 
@@ -358,7 +358,7 @@ fn non_json_prepare_matches_ts_header_contract_without_content_type() {
         Some("0xabcdefabcdefabcdefabcdefabcdefabcdefabcd")
     );
     assert_eq!(
-        request.headers.get("x-chain-id").map(String::as_str),
+        request.headers.get("x-network-id").map(String::as_str),
         Some("43113")
     );
 }
@@ -419,7 +419,7 @@ fn responses_execute_retries_payment_required_with_x402_signature() {
         SdkConfig {
             key: Some("compose-jwt-abc".to_string()),
             user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-            chain_id: Some(43113),
+            network: Some(43113),
             ..SdkConfig::default()
         },
         transport,
@@ -433,7 +433,7 @@ fn responses_execute_retries_payment_required_with_x402_signature() {
             input.user_address.as_deref(),
             Some("0xabcdefabcdefabcdefabcdefabcdefabcdefabcd")
         );
-        assert_eq!(input.chain_id, Some(43113));
+        assert_eq!(input.network, Some(43113));
         assert_eq!(
             input.payment_required["resource"]["url"],
             "https://api.compose.market/v1/responses"
@@ -542,7 +542,7 @@ fn responses_execute_suppresses_invalid_key_before_x402_retry() {
         SdkConfig {
             key: Some("compose-expired".to_string()),
             user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-            chain_id: Some(43113),
+            network: Some(43113),
             ..SdkConfig::default()
         },
         transport,
@@ -581,13 +581,50 @@ fn responses_execute_suppresses_invalid_key_before_x402_retry() {
 
 #[test]
 fn responses_stream_finalization_is_core_owned() {
+    let terminal_output = json!([
+        {
+            "id": "rs_plan",
+            "type": "reasoning",
+            "status": "completed",
+            "summary": [{ "type": "summary_text", "text": "Use both tools." }]
+        },
+        {
+            "id": "msg_answer",
+            "type": "message",
+            "status": "completed",
+            "role": "assistant",
+            "content": [{ "type": "output_text", "text": "Hello, world!", "annotations": [] }]
+        },
+        {
+            "id": "fc_weather",
+            "type": "function_call",
+            "status": "completed",
+            "call_id": "call_weather",
+            "name": "weather",
+            "arguments": "{\"city\":\"Rome\"}"
+        },
+        {
+            "id": "fc_time",
+            "type": "function_call",
+            "status": "completed",
+            "call_id": "call_time",
+            "name": "time",
+            "arguments": "{\"city\":\"Tokyo\"}"
+        }
+    ]);
     let stream = [
         sse_json(
             None,
             json!({
                 "type": "response.created",
-                "response_id": "resp_stream",
-                "model": "gpt-4.1-mini"
+                "response": {
+                    "id": "resp_stream",
+                    "object": "response",
+                    "created_at": 1,
+                    "status": "in_progress",
+                    "model": "gpt-4.1-mini",
+                    "output": []
+                }
             }),
         ),
         sse_json(
@@ -609,42 +646,65 @@ fn responses_stream_finalization_is_core_owned() {
         sse_json(
             None,
             json!({
-                "type": "response.reasoning.delta",
+                "type": "response.reasoning_summary_text.delta",
                 "response_id": "resp_stream",
-                "delta": "let me think..."
+                "item_id": "rs_plan",
+                "output_index": 0,
+                "summary_index": 0,
+                "delta": "Use both tools."
             }),
         ),
         sse_json(
             None,
             json!({
-                "type": "response.tool_call.delta",
+                "type": "response.output_item.added",
                 "response_id": "resp_stream",
-                "delta": {
-                    "id": "tc_1",
-                    "name": "search",
-                    "arguments": "{\"q\":"
+                "output_index": 2,
+                "item": {
+                    "id": "fc_weather",
+                    "type": "function_call",
+                    "status": "in_progress",
+                    "call_id": "call_weather",
+                    "name": "weather",
+                    "arguments": ""
                 }
             }),
         ),
         sse_json(
             None,
             json!({
-                "type": "response.tool_call.delta",
+                "type": "response.output_item.added",
                 "response_id": "resp_stream",
-                "delta": {
-                    "id": "tc_1",
-                    "arguments": "\"kittens\"}"
+                "output_index": 3,
+                "item": {
+                    "id": "fc_time",
+                    "type": "function_call",
+                    "status": "in_progress",
+                    "call_id": "call_time",
+                    "name": "time",
+                    "arguments": ""
                 }
             }),
         ),
+        sse_json(None, json!({ "type": "response.function_call_arguments.delta", "response_id": "resp_stream", "item_id": "fc_weather", "output_index": 2, "delta": "{\"city\":" })),
+        sse_json(None, json!({ "type": "response.function_call_arguments.delta", "response_id": "resp_stream", "item_id": "fc_time", "output_index": 3, "delta": "{\"city\":" })),
+        sse_json(None, json!({ "type": "response.function_call_arguments.delta", "response_id": "resp_stream", "item_id": "fc_weather", "output_index": 2, "delta": "\"Rome\"}" })),
+        sse_json(None, json!({ "type": "response.function_call_arguments.delta", "response_id": "resp_stream", "item_id": "fc_time", "output_index": 3, "delta": "\"Tokyo\"}" })),
+        sse_json(None, json!({ "type": "response.function_call_arguments.done", "response_id": "resp_stream", "item_id": "fc_weather", "output_index": 2, "name": "weather", "arguments": "{\"city\":\"Rome\"}" })),
+        sse_json(None, json!({ "type": "response.function_call_arguments.done", "response_id": "resp_stream", "item_id": "fc_time", "output_index": 3, "name": "time", "arguments": "{\"city\":\"Tokyo\"}" })),
         sse_json(
             None,
             json!({
                 "type": "response.completed",
-                "response_id": "resp_stream",
-                "model": "gpt-4.1-mini",
-                "finish_reason": "stop",
-                "usage": { "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 }
+                "response": {
+                    "id": "resp_stream",
+                    "object": "response",
+                    "created_at": 1,
+                    "status": "completed",
+                    "model": "gpt-4.1-mini",
+                    "output": terminal_output,
+                    "usage": { "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 }
+                }
             }),
         ),
         sse_json(
@@ -684,20 +744,31 @@ fn responses_stream_finalization_is_core_owned() {
             .collect::<String>(),
         "Hello, world!"
     );
-    assert_eq!(final_result.reasoning, "let me think...");
+    assert_eq!(final_result.reasoning, "Use both tools.");
     assert_eq!(
         final_result.tool_calls,
-        [compose_core::stream::ToolCall {
-            id: "tc_1".to_string(),
-            name: "search".to_string(),
-            arguments: "{\"q\":\"kittens\"}".to_string(),
-        }]
+        [
+            compose_core::stream::ToolCall {
+                id: "call_time".to_string(),
+                item_id: Some("fc_time".to_string()),
+                call_id: Some("call_time".to_string()),
+                name: "time".to_string(),
+                arguments: "{\"city\":\"Tokyo\"}".to_string(),
+            },
+            compose_core::stream::ToolCall {
+                id: "call_weather".to_string(),
+                item_id: Some("fc_weather".to_string()),
+                call_id: Some("call_weather".to_string()),
+                name: "weather".to_string(),
+                arguments: "{\"city\":\"Rome\"}".to_string(),
+            },
+        ]
     );
     assert_eq!(final_result.request_id.as_deref(), Some("req_stream_test"));
     assert_eq!(final_result.response["id"], "resp_stream");
     assert_eq!(final_result.response["status"], "completed");
     assert_eq!(final_result.response["model"], "gpt-4.1-mini");
-    assert_eq!(final_result.response["output"][0]["text"], "Hello, world!");
+    assert_eq!(final_result.response["output"], terminal_output);
     assert_eq!(final_result.response["usage"]["input_tokens"], 10);
     assert_eq!(final_result.receipt["runId"], "run_stream_test");
     assert_eq!(final_result.receipt["bills"][0]["agent"], "Test Agent");

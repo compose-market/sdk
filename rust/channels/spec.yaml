@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Compose Channels
-  version: 0.8.9
+  version: 0.8.23
   description: |
     Channel linking, status, and disconnect for WhatsApp, Telegram, Slack, and Discord.
     The channels service runs at `https://services.compose.market`.

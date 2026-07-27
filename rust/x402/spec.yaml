@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose x402
-  version: 0.8.9
+  version: 0.8.23
   summary: x402 settlement, Compose Keys, sessions, payments, and facilitator contracts.
   description: |
     Canonical contract for Compose x402 settlement, reusable Compose Keys,
@@ -18,7 +18,7 @@ servers:
 tags:
 - name: health
 - name: x402
-- name: compose-keys
+- name: keys
 - name: payments
 - name: feedback
 security: []
@@ -105,11 +105,11 @@ paths:
   "/api/session":
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: session_get_active
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       responses:
         '200':
           description: Active Compose Key session metadata, including the active
@@ -123,7 +123,7 @@ paths:
   "/api/session/events":
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: session_events_subscribe
       parameters:
       - name: userAddress
@@ -131,7 +131,7 @@ paths:
         required: true
         schema:
           "$ref": "#/components/schemas/WalletAddress"
-      - name: chainId
+      - name: network
         in: query
         required: true
         schema:
@@ -147,11 +147,11 @@ paths:
   "/api/keys":
     post:
       tags:
-      - compose-keys
+      - keys
       operationId: create
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       requestBody:
         required: true
         content:
@@ -171,11 +171,11 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: list
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/ChainIdHeader"
+      - "$ref": "#/components/parameters/NetworkHeader"
       responses:
         '200':
           description: Keys owned by the wallet.
@@ -202,7 +202,7 @@ paths:
         minLength: 1
     get:
       tags:
-      - compose-keys
+      - keys
       operationId: get
       security:
       - KeyAuth: []
@@ -219,7 +219,7 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
     delete:
       tags:
-      - compose-keys
+      - keys
       operationId: revoke
       security:
       - KeyAuth: []
@@ -250,7 +250,7 @@ paths:
       - X402Payment: []
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
-      - "$ref": "#/components/parameters/ChainIdHeaderOptional"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
       - "$ref": "#/components/parameters/X402MaxAmountWeiHeader"
       requestBody:
         required: true
@@ -369,7 +369,7 @@ paths:
       - {}
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
-      - "$ref": "#/components/parameters/ChainIdHeaderOptional"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
       requestBody:
         required: true
         content:
@@ -438,7 +438,7 @@ components:
     KeyAuth:
       type: http
       scheme: bearer
-      bearerFormat: compose-key
+      bearerFormat: key
       description: "`Authorization: Bearer compose-<jwt>`."
     X402Payment:
       type: apiKey
@@ -458,15 +458,15 @@ components:
       required: false
       schema:
         "$ref": "#/components/schemas/WalletAddress"
-    ChainIdHeader:
-      name: x-chain-id
+    NetworkHeader:
+      name: x-network-id
       in: header
       required: true
       schema:
         type: integer
         minimum: 1
-    ChainIdHeaderOptional:
-      name: x-chain-id
+    NetworkHeaderOptional:
+      name: x-network-id
       in: header
       required: false
       schema:
@@ -752,7 +752,7 @@ components:
           type: string
         runId:
           type: string
-        chainId:
+        network:
           type: integer
           minimum: 1
         modelId:
@@ -989,7 +989,7 @@ components:
     FacilitatorChain:
       type: object
       required:
-      - chainId
+      - network
       - name
       - network
       - isTestnet
@@ -998,7 +998,7 @@ components:
       - asset
       - decimals
       properties:
-        chainId:
+        network:
           type: integer
         name:
           type: string
@@ -1029,13 +1029,13 @@ components:
       type: object
       required:
       - chains
-      - defaultChainId
+      - defaultNetwork
       properties:
         chains:
           type: array
           items:
             "$ref": "#/components/schemas/FacilitatorChain"
-        defaultChainId:
+        defaultNetwork:
           type: integer
     KeyPurpose:
       type: string
@@ -1048,7 +1048,7 @@ components:
       - budgetLimit
       - expiresAt
       - purpose
-      - chainId
+      - network
       properties:
         budgetLimit:
           "$ref": "#/components/schemas/AtomicAmount"
@@ -1057,7 +1057,7 @@ components:
           minimum: 1
         purpose:
           "$ref": "#/components/schemas/KeyPurpose"
-        chainId:
+        network:
           type: integer
           minimum: 1
         name:
@@ -1073,7 +1073,7 @@ components:
       - budgetRemaining
       - createdAt
       - expiresAt
-      - chainId
+      - network
       properties:
         keyId:
           type: string
@@ -1092,7 +1092,7 @@ components:
           type: integer
         expiresAt:
           type: integer
-        chainId:
+        network:
           type: integer
         name:
           type: string
@@ -1129,7 +1129,7 @@ components:
           type: integer
         name:
           type: string
-        chainId:
+        network:
           type: integer
     ActiveSessionMetadata:
       type: object
@@ -1154,7 +1154,7 @@ components:
           "$ref": "#/components/schemas/AtomicAmount"
         expiresAt:
           type: integer
-        chainId:
+        network:
           type: integer
         name:
           type: string

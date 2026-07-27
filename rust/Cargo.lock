@@ -70,8 +70,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "compose-blockchain"
+version = "0.8.23"
+dependencies = [
+ "base64",
+ "bytes",
+ "chrono",
+ "compose-market-core",
+ "futures-core",
+ "progenitor-client",
+ "rand",
+ "regress 0.10.5",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "uuid",
+]
+
+[[package]]
 name = "compose-channels"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "base64",
  "bytes",
@@ -90,7 +109,7 @@ dependencies = [
 
 [[package]]
 name = "compose-inference"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "base64",
  "bytes",
@@ -109,7 +128,7 @@ dependencies = [
 
 [[package]]
 name = "compose-manowar"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "base64",
  "bytes",
@@ -128,7 +147,7 @@ dependencies = [
 
 [[package]]
 name = "compose-market-core"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "openapiv3",
  "prettyplease",
@@ -140,7 +159,7 @@ dependencies = [
 
 [[package]]
 name = "compose-memory"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "base64",
  "bytes",
@@ -159,8 +178,9 @@ dependencies = [
 
 [[package]]
 name = "compose-sdk"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
+ "compose-blockchain",
  "compose-channels",
  "compose-inference",
  "compose-manowar",
@@ -173,11 +193,11 @@ dependencies = [
 
 [[package]]
 name = "compose-tools"
-version = "0.8.9"
+version = "0.8.23"
 
 [[package]]
 name = "compose-x402"
-version = "0.8.9"
+version = "0.8.23"
 dependencies = [
  "base64",
  "bytes",

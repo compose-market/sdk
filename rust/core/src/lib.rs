@@ -48,7 +48,7 @@ pub struct SdkConfig {
     pub endpoints: EndpointConfig,
     pub key: Option<String>,
     pub user_address: Option<String>,
-    pub chain_id: Option<u64>,
+    pub network: Option<u64>,
     pub user_agent: String,
     pub default_headers: BTreeMap<String, String>,
 }
@@ -59,7 +59,7 @@ impl Default for SdkConfig {
             endpoints: EndpointConfig::default(),
             key: None,
             user_address: None,
-            chain_id: None,
+            network: None,
             user_agent: format!("@compose-market/sdk/{}", env!("CARGO_PKG_VERSION")),
             default_headers: BTreeMap::new(),
         }
@@ -236,7 +236,7 @@ pub struct X402SignInput {
     pub url: String,
     pub body: Option<String>,
     pub user_address: Option<String>,
-    pub chain_id: Option<u64>,
+    pub network: Option<u64>,
     pub max_amount_wei: Option<String>,
 }
 
@@ -317,7 +317,7 @@ impl<T: Transport> HttpClient<T> {
                     body: request.body.clone(),
                     user_address: get_header(&request.headers, "x-session-user-address")
                         .map(str::to_string),
-                    chain_id: get_header(&request.headers, "x-chain-id")
+                    network: get_header(&request.headers, "x-network-id")
                         .and_then(|value| value.parse::<u64>().ok()),
                     max_amount_wei: get_header(&request.headers, "x-x402-max-amount-wei")
                         .map(str::to_string),
@@ -378,7 +378,7 @@ pub struct CallOptions {
     pub payment_mode: PaymentMode,
     pub key: KeyOverride,
     pub user_address: Option<String>,
-    pub chain_id: Option<u64>,
+    pub network: Option<u64>,
     pub payment_signature: Option<String>,
     pub x402_max_amount_wei: Option<String>,
     pub idempotency_key: Option<String>,
@@ -418,11 +418,11 @@ pub fn build_headers(
         );
     }
 
-    if let Some(chain_id) = options.chain_id.or(config.chain_id) {
-        if chain_id == 0 {
-            return Err(SdkError::InvalidChainId);
+    if let Some(network) = options.network.or(config.network) {
+        if network == 0 {
+            return Err(SdkError::InvalidNetwork);
         }
-        headers.insert("x-chain-id".to_string(), chain_id.to_string());
+        headers.insert("x-network-id".to_string(), network.to_string());
     }
 
     if let Some(payment_signature) = &options.payment_signature {
@@ -651,7 +651,7 @@ pub enum SdkError {
     MissingHaiId,
     HttpStatus { status: u16, body: Option<String> },
     InvalidAmount(&'static str),
-    InvalidChainId,
+    InvalidNetwork,
     InvalidJson(String),
     InvalidPaymentRequired(String),
     InvalidRequest(String),
@@ -674,7 +674,7 @@ impl std::fmt::Display for SdkError {
             Self::InvalidAmount(field) => {
                 write!(formatter, "{field} must be a positive integer string")
             }
-            Self::InvalidChainId => formatter.write_str("chain_id must be a positive integer"),
+            Self::InvalidNetwork => formatter.write_str("network must be a positive integer"),
             Self::InvalidJson(message) => write!(formatter, "invalid JSON response: {message}"),
             Self::InvalidPaymentRequired(message) => {
                 write!(formatter, "invalid PAYMENT-REQUIRED challenge: {message}")
@@ -709,7 +709,7 @@ pub mod auth {
     pub struct AuthHeaders {
         pub compose_key: Option<String>,
         pub user_address: Option<String>,
-        pub chain_id: Option<u64>,
+        pub network: Option<u64>,
     }
 }
 
@@ -758,12 +758,16 @@ pub mod stream {
         ToolDelta {
             response_id: Option<String>,
             tool_call_id: String,
+            item_id: Option<String>,
+            call_id: Option<String>,
             name: Option<String>,
             arguments: Option<String>,
         },
         ToolDone {
             response_id: Option<String>,
             tool_call_id: String,
+            item_id: Option<String>,
+            call_id: Option<String>,
             name: Option<String>,
             arguments: Option<String>,
         },
@@ -782,6 +786,8 @@ pub mod stream {
     #[derive(Clone, Debug, Eq, PartialEq)]
     pub struct ToolCall {
         pub id: String,
+        pub item_id: Option<String>,
+        pub call_id: Option<String>,
         pub name: String,
         pub arguments: String,
     }
@@ -830,6 +836,7 @@ pub mod stream {
         reasoning: String,
         tools: BTreeMap<String, ToolCall>,
         responses: BTreeMap<String, ResponseState>,
+        terminal_response: Option<JsonValue>,
     }
 
     pub fn parse(input: &str) -> Vec<Frame> {
@@ -900,8 +907,9 @@ pub mod stream {
         let mut state = ModelState::default();
         let mut events = Vec::new();
         let mut receipt = JsonValue::Null;
+        let mut function_calls = BTreeMap::<String, (Option<String>, Option<String>)>::new();
 
-        for frame in parse(input) {
+        for mut frame in parse(input) {
             let event_name = frame.event.as_deref().unwrap_or("message");
             if event_name == "receipt" {
                 if let Ok(value) = serde_json::from_str::<JsonValue>(&frame.data) {
@@ -912,6 +920,57 @@ pub mod stream {
 
             if frame.data == "[DONE]" || frame.data.trim().is_empty() {
                 continue;
+            }
+
+            if let Ok(mut raw) = serde_json::from_str::<JsonValue>(&frame.data) {
+                if let Some(record) = raw.as_object_mut() {
+                    let event_type = string(record.get("type")).unwrap_or_default();
+                    if event_type == "response.output_item.added"
+                        || event_type == "response.output_item.done"
+                    {
+                        if let Some(item) = record.get("item").and_then(JsonValue::as_object) {
+                            if string(item.get("type")).as_deref() == Some("function_call") {
+                                if let Some(item_id) = string(item.get("id")) {
+                                    function_calls.insert(
+                                        item_id,
+                                        (string(item.get("call_id")), string(item.get("name"))),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    if event_type == "response.function_call_arguments.delta"
+                        || event_type == "response.function_call_arguments.done"
+                    {
+                        if let Some(item_id) = string(record.get("item_id")) {
+                            if let Some((call_id, name)) = function_calls.get(&item_id) {
+                                if !record.contains_key("call_id") {
+                                    if let Some(call_id) = call_id {
+                                        record.insert(
+                                            "call_id".to_string(),
+                                            JsonValue::String(call_id.clone()),
+                                        );
+                                    }
+                                }
+                                if !record.contains_key("name") {
+                                    if let Some(name) = name {
+                                        record.insert(
+                                            "name".to_string(),
+                                            JsonValue::String(name.clone()),
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if matches!(
+                        event_type.as_str(),
+                        "response.completed" | "response.incomplete" | "response.failed"
+                    ) {
+                        state.terminal_response = record.get("response").cloned();
+                    }
+                }
+                frame.data = raw.to_string();
             }
 
             if let Some(event) = decode_model_event(&frame)? {
@@ -1104,6 +1163,60 @@ pub mod stream {
                     Ok(Some(ModelEvent::ReasoningDelta { response_id, delta }))
                 }
             }
+            "response.output_item.added" => {
+                let item = record.get("item").and_then(JsonValue::as_object);
+                if item.and_then(|item| string(item.get("type"))).as_deref()
+                    != Some("function_call")
+                {
+                    return Ok(None);
+                }
+                let item_id = item.and_then(|item| string(item.get("id")));
+                let call_id = item.and_then(|item| string(item.get("call_id")));
+                let tool_call_id = call_id
+                    .clone()
+                    .or_else(|| item_id.clone())
+                    .unwrap_or_else(|| "tool".to_string());
+                Ok(Some(ModelEvent::ToolDelta {
+                    response_id,
+                    tool_call_id,
+                    item_id,
+                    call_id,
+                    name: item.and_then(|item| string(item.get("name"))),
+                    arguments: item.and_then(|item| string(item.get("arguments"))),
+                }))
+            }
+            "response.function_call_arguments.delta" => {
+                let item_id = string(record.get("item_id"));
+                let call_id = string(record.get("call_id"));
+                let tool_call_id = call_id
+                    .clone()
+                    .or_else(|| item_id.clone())
+                    .unwrap_or_else(|| "tool".to_string());
+                Ok(Some(ModelEvent::ToolDelta {
+                    response_id,
+                    tool_call_id,
+                    item_id,
+                    call_id,
+                    name: string(record.get("name")),
+                    arguments: string(record.get("delta")),
+                }))
+            }
+            "response.function_call_arguments.done" => {
+                let item_id = string(record.get("item_id"));
+                let call_id = string(record.get("call_id"));
+                let tool_call_id = call_id
+                    .clone()
+                    .or_else(|| item_id.clone())
+                    .unwrap_or_else(|| "tool".to_string());
+                Ok(Some(ModelEvent::ToolDone {
+                    response_id,
+                    tool_call_id,
+                    item_id,
+                    call_id,
+                    name: string(record.get("name")),
+                    arguments: string(record.get("arguments")),
+                }))
+            }
             "response.tool_call.delta" | "tool-call-delta" | "tool_args_delta" => {
                 let delta = record.get("delta").and_then(JsonValue::as_object);
                 let tool_call_id = delta
@@ -1115,6 +1228,8 @@ pub mod stream {
                     });
                 Ok(Some(ModelEvent::ToolDelta {
                     response_id,
+                    item_id: None,
+                    call_id: Some(tool_call_id.clone()),
                     tool_call_id,
                     name: delta
                         .and_then(|delta| string(delta.get("name")))
@@ -1133,17 +1248,55 @@ pub mod stream {
                 let tool_call_id = string(call.get("id")).unwrap_or_else(|| "tool".to_string());
                 Ok(Some(ModelEvent::ToolDone {
                     response_id,
+                    item_id: None,
+                    call_id: Some(tool_call_id.clone()),
                     tool_call_id,
                     name: string(call.get("name")),
                     arguments: string(call.get("arguments")),
                 }))
             }
-            "response.output_item.completed" => {
+            "response.output_item.done" | "response.output_item.completed" => {
                 let item = record.get("item").and_then(JsonValue::as_object);
-                if item.and_then(|item| string(item.get("type"))).as_deref() == Some("output_text")
+                if item.and_then(|item| string(item.get("type"))).as_deref()
+                    == Some("function_call")
+                {
+                    let item_id = item.and_then(|item| string(item.get("id")));
+                    let call_id = item.and_then(|item| string(item.get("call_id")));
+                    let tool_call_id = call_id
+                        .clone()
+                        .or_else(|| item_id.clone())
+                        .unwrap_or_else(|| "tool".to_string());
+                    Ok(Some(ModelEvent::ToolDone {
+                        response_id,
+                        tool_call_id,
+                        item_id,
+                        call_id,
+                        name: item.and_then(|item| string(item.get("name"))),
+                        arguments: item.and_then(|item| string(item.get("arguments"))),
+                    }))
+                } else if item.and_then(|item| string(item.get("type"))).as_deref()
+                    == Some("output_text")
                 {
                     let text = item
                         .and_then(|item| string(item.get("text")))
+                        .unwrap_or_default();
+                    if text.is_empty() {
+                        Ok(None)
+                    } else {
+                        Ok(Some(ModelEvent::TextDone { response_id, text }))
+                    }
+                } else if item.and_then(|item| string(item.get("type"))).as_deref()
+                    == Some("message")
+                {
+                    let text = item
+                        .and_then(|item| item.get("content"))
+                        .and_then(JsonValue::as_array)
+                        .and_then(|content| {
+                            content.iter().find(|part| {
+                                part.get("type").and_then(JsonValue::as_str) == Some("output_text")
+                            })
+                        })
+                        .and_then(|part| string(part.get("text")))
                         .unwrap_or_default();
                     if text.is_empty() {
                         Ok(None)
@@ -1154,13 +1307,38 @@ pub mod stream {
                     Ok(None)
                 }
             }
-            "response.completed" | "done" | "finish" => Ok(Some(ModelEvent::Done {
-                response_id,
-                model,
-                finish_reason: string(record.get("finish_reason"))
-                    .or_else(|| string(record.get("finishReason"))),
-                usage: record.get("usage").cloned(),
-            })),
+            "response.completed" | "response.incomplete" | "done" | "finish" => {
+                let response = record.get("response").and_then(JsonValue::as_object);
+                Ok(Some(ModelEvent::Done {
+                    response_id,
+                    model,
+                    finish_reason: string(record.get("finish_reason"))
+                        .or_else(|| string(record.get("finishReason")))
+                        .or_else(|| {
+                            response
+                                .and_then(|response| response.get("incomplete_details"))
+                                .and_then(JsonValue::as_object)
+                                .and_then(|details| string(details.get("reason")))
+                        }),
+                    usage: record
+                        .get("usage")
+                        .cloned()
+                        .or_else(|| response.and_then(|response| response.get("usage")).cloned()),
+                }))
+            }
+            "response.failed" => {
+                let response = record.get("response").and_then(JsonValue::as_object);
+                let error = response
+                    .and_then(|response| response.get("error"))
+                    .and_then(JsonValue::as_object)
+                    .or_else(|| record.get("error").and_then(JsonValue::as_object));
+                Ok(Some(ModelEvent::Error {
+                    response_id,
+                    message: error
+                        .and_then(|error| string(error.get("message")))
+                        .unwrap_or_else(|| "Model stream failed".to_string()),
+                }))
+            }
             "response.error" | "compose.error" | "error" => {
                 let error = record
                     .get("error")
@@ -1197,15 +1375,21 @@ pub mod stream {
             ModelEvent::ReasoningDelta { delta, .. } => state.reasoning.push_str(delta),
             ModelEvent::ToolDelta {
                 tool_call_id,
+                item_id,
+                call_id,
                 name,
                 arguments,
                 ..
             } => {
                 let tool = state.tools.entry(tool_call_id.clone()).or_insert(ToolCall {
                     id: tool_call_id.clone(),
+                    item_id: item_id.clone(),
+                    call_id: call_id.clone(),
                     name: String::new(),
                     arguments: String::new(),
                 });
+                tool.item_id = item_id.clone().or_else(|| tool.item_id.clone());
+                tool.call_id = call_id.clone().or_else(|| tool.call_id.clone());
                 if let Some(name) = name.as_ref().filter(|name| !name.is_empty()) {
                     tool.name = name.clone();
                 }
@@ -1215,15 +1399,21 @@ pub mod stream {
             }
             ModelEvent::ToolDone {
                 tool_call_id,
+                item_id,
+                call_id,
                 name,
                 arguments,
                 ..
             } => {
                 let tool = state.tools.entry(tool_call_id.clone()).or_insert(ToolCall {
                     id: tool_call_id.clone(),
+                    item_id: item_id.clone(),
+                    call_id: call_id.clone(),
                     name: String::new(),
                     arguments: String::new(),
                 });
+                tool.item_id = item_id.clone().or_else(|| tool.item_id.clone());
+                tool.call_id = call_id.clone().or_else(|| tool.call_id.clone());
                 if let Some(name) = name.as_ref().filter(|name| !name.is_empty()) {
                     tool.name = name.clone();
                 }
@@ -1259,6 +1449,9 @@ pub mod stream {
     }
 
     fn build_response(state: &ModelState, model_hint: &str) -> JsonValue {
+        if let Some(response) = state.terminal_response.as_ref() {
+            return response.clone();
+        }
         let response = state.responses.values().next();
         let mut output = Vec::new();
         if !state.text.is_empty() {
