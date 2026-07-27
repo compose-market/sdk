@@ -33,15 +33,15 @@ async function main(): Promise<void> {
     }, 240_000);
     safety.unref();
 
-    if (!process.env.DEPLOYER_KEY) throw new Error("DEPLOYER_KEY required");
+    if (!process.env.FACILITATOR_KEY) throw new Error("FACILITATOR_KEY required");
 
-    const wallet = createPrivateKeyX402EvmWallet({ privateKey: process.env.DEPLOYER_KEY, rpcUrl: FUJI_RPC });
+    const wallet = createPrivateKeyX402EvmWallet({ privateKey: process.env.FACILITATOR_KEY, rpcUrl: FUJI_RPC });
 
     const intro = "Hi! I'm Alex. I'm a software engineer working on AI agents. My favorite color is azure, and I love jazz music. Just acknowledge briefly.";
     const recall = "What do you know about me? Use your memory tools.";
     const introThread = `phase-d-intro-${Date.now()}`;
     const recallThread = `phase-d-recall-${Date.now()}`;
-    const common = { apiBase: API_BASE, agent: AGENT, userAddress: USER_ADDRESS, chainId: CHAIN_ID, maxAmountWei: MAX_AMOUNT_WEI, wallet };
+    const common = { apiBase: API_BASE, agent: AGENT, userAddress: USER_ADDRESS, network: "eip155:43113" as const, maxAmountWei: MAX_AMOUNT_WEI, wallet };
 
     console.log(`==== TURN 1 (intro) thread=${introThread} ====`);
     const turn1 = await signAndStream({ ...common, threadId: introThread, message: intro });

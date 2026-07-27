@@ -33,7 +33,7 @@ export interface StreamTurnInput {
     apiBase: string;
     agent: string;
     userAddress: string;
-    chainId: number;
+    network: number;
     maxAmountWei: string;
     threadId: string;
     message: string;
@@ -47,7 +47,7 @@ function b64dec(v: string): string {
 }
 
 export async function signAndStream(input: StreamTurnInput): Promise<StreamTurnResult> {
-    const { apiBase, agent, userAddress, chainId, maxAmountWei, threadId, message, wallet } = input;
+    const { apiBase, agent, userAddress, network, maxAmountWei, threadId, message, wallet } = input;
     const t0 = Date.now();
 
     // 1. Blind dial → 402 with PaymentRequired envelope.
@@ -56,7 +56,7 @@ export async function signAndStream(input: StreamTurnInput): Promise<StreamTurnR
         headers: {
             "Content-Type": "application/json",
             "x-session-user-address": userAddress,
-            "x-chain-id": String(chainId),
+            "x-network-id": String(network),
             "x-x402-max-amount-wei": maxAmountWei,
         },
         body: JSON.stringify({ message: "x", threadId, userAddress }),
@@ -85,7 +85,7 @@ export async function signAndStream(input: StreamTurnInput): Promise<StreamTurnR
             "Content-Type": "application/json",
             "Accept": "text/event-stream",
             "x-session-user-address": userAddress,
-            "x-chain-id": String(chainId),
+            "x-network-id": String(network),
             "x-x402-max-amount-wei": maxAmountWei,
             "PAYMENT-SIGNATURE": signature,
         },

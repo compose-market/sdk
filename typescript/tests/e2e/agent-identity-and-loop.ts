@@ -27,13 +27,13 @@ const COMPOSE_API_URL = (process.env.COMPOSE_API_URL || "https://api.compose.mar
 const FACTORY = (process.env.AGENT_FACTORY_CONTRACT || "").trim() as `0x${string}`;
 const FUJI_RPC = (process.env.AVALANCHE_FUJI_RPC || "https://api.avax-test.network/ext/bc/C/rpc").trim();
 const PINNED_AGENT = (process.env.AGENT_WALLET || "").trim().toLowerCase();
-const DEPLOYER_KEY = process.env.DEPLOYER_KEY?.trim();
+const FACILITATOR_KEY = process.env.FACILITATOR_KEY?.trim();
 const CHAIN_ID = 43113;
 // Cap each turn at 5 USDC ($5) of x402 settlement. Safer than uncapped.
 const X402_MAX_AMOUNT_WEI = "5000000";
 
 if (!FACTORY) throw new Error("AGENT_FACTORY_CONTRACT is required");
-if (!DEPLOYER_KEY) throw new Error("DEPLOYER_KEY is required for x402 settlement signing");
+if (!FACILITATOR_KEY) throw new Error("FACILITATOR_KEY is required for x402 settlement signing");
 
 const FACTORY_ABI = [
     {
@@ -182,13 +182,13 @@ interface StreamTrace {
 
 function buildSdk(userAddress: string): ComposeSDK {
     const wallet = createPrivateKeyX402EvmWallet({
-        privateKey: DEPLOYER_KEY!,
+        privateKey: FACILITATOR_KEY!,
         rpcUrl: FUJI_RPC,
     });
     const sdk = new ComposeSDK({
         baseUrl: COMPOSE_API_URL,
         userAddress,
-        chainId: CHAIN_ID,
+        network: "eip155:43113" as const,
         x402Signer: wallet.x402Signer,
     });
     return sdk;
@@ -213,7 +213,7 @@ async function streamChat(sdk: ComposeSDK, agent: AgentSummary, userAddress: str
         agentWallet: agent.walletAddress,
         userAddress,
         threadId: options.threadId ?? `e2e-thread-${options.runId ?? Math.random().toString(36).slice(2, 10)}`,
-        composeRunId: options.runId,
+        runId: options.runId,
         message,
     }, {
         x402MaxAmountWei: X402_MAX_AMOUNT_WEI,
@@ -386,7 +386,7 @@ async function submitRunFeedback(
         context: {
             agentWallet: agent.agentWallet.toString(),
             agentWallet: agent.walletAddress,
-            chainId: CHAIN_ID,
+            network: "eip155:43113" as const,
             endpoint: {
                 method: "POST",
                 path: `/agent/${agent.walletAddress}/stream`,
@@ -415,7 +415,7 @@ async function submitRunFeedback(
 }
 
 async function main() {
-    const wallet = createPrivateKeyX402EvmWallet({ privateKey: DEPLOYER_KEY!, rpcUrl: FUJI_RPC });
+    const wallet = createPrivateKeyX402EvmWallet({ privateKey: FACILITATOR_KEY!, rpcUrl: FUJI_RPC });
     const userAddress = wallet.address.toLowerCase();
     console.log(`[e2e] api=${COMPOSE_API_URL} factory=${FACTORY} userAddress=${userAddress}`);
     const agent = await pickAgent();

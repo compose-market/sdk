@@ -157,8 +157,8 @@ test("package exports expose generated SDK schemas and operations", async () => 
     }
 });
 
-test("generated x402 compose-keys client does not repeat the resource namespace", async () => {
-    const source = await readFile(new URL("generated/x402/src/sdk/compose-keys.ts", SDK_PACKAGE_ROOT), "utf-8");
+test("generated x402 keys client does not repeat the resource namespace", async () => {
+    const source = await readFile(new URL("generated/x402/src/sdk/keys.ts", SDK_PACKAGE_ROOT), "utf-8");
     assert.match(source, /async create\(/);
     assert.match(source, /async list\(/);
     assert.match(source, /async get\(/);
@@ -166,8 +166,8 @@ test("generated x402 compose-keys client does not repeat the resource namespace"
     assert.doesNotMatch(source, /keysKeys|async keys(?:Create|List|Get|Revoke)\(/);
     for (const name of ["create", "list", "get", "revoke"]) {
         assert.ok(
-            existsSync(fileURLToPath(new URL(`generated/x402/src/funcs/compose-keys-${name}.ts`, SDK_PACKAGE_ROOT))),
-            `missing compose-keys ${name} func`,
+            existsSync(fileURLToPath(new URL(`generated/x402/src/funcs/keys-${name}.ts`, SDK_PACKAGE_ROOT))),
+            `missing keys ${name} func`,
         );
     }
 });
@@ -275,7 +275,7 @@ test("public SDK contracts do not expose Mesh product routes", async () => {
     }
 });
 
-test("package source excludes compatibility routes and unstable analytics resources", async () => {
+test("package source excludes compatibility routes while allowing stable analytics", async () => {
     const roots = [
         new URL("src/", SDK_PACKAGE_ROOT),
         new URL("specs/", SHARED_ROOT),
@@ -334,15 +334,15 @@ test("receipts.list returns authenticated cumulative receipt history", async () 
     const server = await startMockServer((req, res) => {
         assert.equal(req.method, "GET");
         assert.equal(req.path, "/api/receipts");
-        assert.equal(req.query.get("chainId"), "43113");
+        assert.equal(req.query.get("network"), "eip155:43113");
         assert.equal(req.query.get("limit"), "5");
-        assert.equal(req.headers.authorization, "Bearer compose-jwt-abc");
+        assert.equal(req.headers.authorization, undefined);
         assert.equal(req.headers["x-session-user-address"], WALLET);
-        assert.equal(req.headers["x-chain-id"], "43113");
+        assert.equal(req.headers["x-network-id"], "eip155:43113");
 
         sendJson(res, 200, {
             userAddress: WALLET,
-            chainId: 43113,
+            network: "eip155:43113",
             cumulative: {
                 totalAmountWei: "235458",
                 providerAmountWei: "230000",
@@ -350,13 +350,32 @@ test("receipts.list returns authenticated cumulative receipt history", async () 
                 receiptCount: 3,
             },
             receipts: [{
-                user: WALLET,
-                runId: "run_test",
-                duration: "4s",
+                finalAmountWei: "987",
+                providerAmountWei: "900",
+                platformFeeWei: "87",
+                network: "eip155:43113",
+                settledAt: 1710000000000,
+                userAddress: WALLET,
+                subject: "cloudflare:@cf/leonardo/lucid-origin",
+                lineItems: [{
+                    key: "image.units",
+                    unit: "image",
+                    quantity: 1,
+                    unitPriceUsd: 0.000987,
+                    amountWei: "987",
+                }],
                 bills: [{
+                    kind: "model",
+                    amountWei: "987",
+                    lineItems: [{
+                        key: "image.units",
+                        unit: "image",
+                        quantity: 1,
+                        unitPriceUsd: 0.000987,
+                        amountWei: "987",
+                    }],
                     agent: "Test Agent",
                     agentWallet: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    depth: 0,
                     model: "cloudflare:@cf/leonardo/lucid-origin",
                     tokens: {},
                     tools: ["models_call"],
@@ -376,16 +395,77 @@ test("receipts.list returns authenticated cumulative receipt history", async () 
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43113",
         });
 
         const history = await sdk.receipts.list({ limit: 5 });
 
         assert.equal(history.cumulative.totalAmountWei, "235458");
-        assert.equal(history.receipts[0].runId, "run_test");
+        assert.equal(history.receipts[0].userAddress, WALLET);
+        assert.equal(history.receipts[0].finalAmountWei, "987");
+        assert.equal(history.receipts[0].network, "eip155:43113");
+        assert.equal(history.receipts[0].lineItems?.[0].amountWei, "987");
+        assert.equal(history.receipts[0].bills?.[0].kind, "model");
+        assert.equal(history.receipts[0].bills?.[0].amountWei, "987");
         assert.equal(history.receipts[0].bills?.[0].agent, "Test Agent");
-        assert.equal(history.receipts[0].bills?.[0].tools[0], "models_call");
+        assert.equal(history.receipts[0].bills?.[0].tools?.[0], "models_call");
+    } finally {
+        await server.close();
+    }
+});
+
+test("analytics.get sends wallet identity and canonical filters without compose key", async () => {
+    const server = await startMockServer((req, res) => {
+        assert.equal(req.method, "GET");
+        assert.equal(req.path, "/api/analytics/inference");
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers["x-session-user-address"], WALLET);
+        assert.equal(req.headers["x-network-id"], undefined);
+        assert.equal(req.query.get("network"), "eip155:43113");
+        assert.equal(req.query.get("type"), "text generation");
+        assert.equal(req.query.get("model"), "gpt-4o");
+
+        sendJson(res, 200, {
+            kind: "inference",
+            filters: { network: "eip155:43113", type: "text generation", model: "gpt-4o", limit: 50 },
+            totals: {
+                requests: { total: 0, succeeded: 0, failed: 0, aborted: 0, streamed: 0 },
+                usage: { ["met" + "rics"]: {}, units: [] },
+                billing: { finalAmountAtomic: "0", inferenceAmountAtomic: "0", platformFeeAtomic: "0", currency: "USDC", decimals: 6 },
+                latency: { count: 0, averageMs: 0, p50Ms: 0, p95Ms: 0, p99Ms: 0 },
+            },
+            breakdowns: {
+                models: [],
+                families: [],
+                types: [],
+                operations: [],
+                statuses: [],
+                settlements: [],
+            },
+            timeline: [],
+            requests: { data: [], nextCursor: null },
+            settlements: { data: [], nextCursor: null },
+            updatedAt: "2026-07-10T00:00:00.000Z",
+        });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43113",
+            key: "compose-jwt-abc",
+        });
+
+        const response = await sdk.analytics.get({
+            network: "eip155:43113",
+            type: "text generation",
+            model: "gpt-4o",
+        });
+
+        assert.equal(response.kind, "inference");
+        assert.equal(response.filters.network, "eip155:43113");
+        assert.equal(response.totals.billing.finalAmountAtomic, "0");
     } finally {
         await server.close();
     }
@@ -434,7 +514,7 @@ test("memory.context assembles pre-turn context through the agent-first memory e
         assert.equal(req.path, "/api/memory/context/assemble");
         assert.equal(req.headers.authorization, "Bearer compose-jwt-abc");
         assert.equal(req.headers["x-session-user-address"], WALLET);
-        assert.equal(req.headers["x-chain-id"], "43113");
+        assert.equal(req.headers["x-network-id"], "eip155:43113");
 
         const body = JSON.parse(req.body);
         assert.equal(body.agentWallet, "0xagent");
@@ -467,8 +547,8 @@ test("memory.context assembles pre-turn context through the agent-first memory e
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43113",
+            key: "compose-jwt-abc",
         });
         const response = await sdk.memory.context({
             agentWallet: "0xagent",
@@ -614,8 +694,8 @@ test("memory item routes expose standalone search, get, update, and delete opera
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43113",
+            key: "compose-jwt-abc",
         });
 
         const search = await sdk.memory.search({
@@ -844,7 +924,7 @@ test("feedback.model submits model feedback with wallet, Compose Key, and SDK co
         assert.equal(req.path, "/v1/feedback");
         assert.equal(req.headers.authorization, "Bearer compose-jwt-abc");
         assert.equal(req.headers["x-session-user-address"], WALLET);
-        assert.equal(req.headers["x-chain-id"], "43113");
+        assert.equal(req.headers["x-network-id"], "eip155:43113");
 
         const body = JSON.parse(req.body);
         assert.equal(body.target.type, "model");
@@ -853,7 +933,7 @@ test("feedback.model submits model feedback with wallet, Compose Key, and SDK co
         assert.equal(body.rating, 5);
         assert.equal(body.context.modelId, "gpt-4.1-mini");
         assert.equal(body.context.requestId, "req_feedback_1");
-        assert.equal(body.context.chainId, 43113);
+        assert.equal(body.context.network, "eip155:43113");
         assert.equal(body.context.sdk.name, "@compose-market/sdk");
         assert.equal(typeof body.context.sdk.version, "string");
 
@@ -868,8 +948,8 @@ test("feedback.model submits model feedback with wallet, Compose Key, and SDK co
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43113",
+            key: "compose-jwt-abc",
         });
         const response = await sdk.feedback.model("gpt-4.1-mini", {
             category: "quality",
@@ -915,7 +995,7 @@ test("feedback.submit retries transient 429 responses and preserves context", as
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
+            network: "eip155:43113",
             retry: { maxRetries: 1, initialDelayMs: 1, maxDelayMs: 1, jitter: false },
         });
         const response = await sdk.feedback.agent("0xagent", {
@@ -1373,7 +1453,7 @@ test("keys.create converts budgetUsd to 6-decimal USDC wei and sets the canonica
         assert.equal(req.method, "POST");
         assert.equal(req.path, "/api/keys");
         assert.equal(req.headers["x-session-user-address"], WALLET);
-        assert.equal(req.headers["x-chain-id"], "43114");
+        assert.equal(req.headers["x-network-id"], "eip155:43114");
         const body = JSON.parse(req.body);
         assert.equal(body.budgetLimit, "10000000"); // $10 * 1_000_000
         assert.equal(body.purpose, "session");
@@ -1389,11 +1469,11 @@ test("keys.create converts budgetUsd to 6-decimal USDC wei and sets the canonica
             budgetRemaining: "10000000",
             createdAt: Date.now(),
             expiresAt: body.expiresAt,
-            chainId: 43114,
+            network: "eip155:43114",
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, chainId: 43114 });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, network: "eip155:43114" });
         const created = await sdk.keys.create({
             purpose: "session",
             budgetUsd: "10",
@@ -1420,7 +1500,7 @@ test("keys.create surfaces insufficient_balance 402 as PaymentRequiredError (bud
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, chainId: 43114 });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, network: "eip155:43114" });
         let caught: unknown;
         try {
             await sdk.keys.create({ purpose: "session", budgetUsd: "10", durationHours: 1 });
@@ -1450,11 +1530,11 @@ test("keys.getActive sends GET /api/session and persists the returned session to
             budgetLocked: "0",
             budgetRemaining: "9750000",
             expiresAt: Date.now() + 3600_000,
-            chainId: 43114,
+            network: "eip155:43114",
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, chainId: 43114 });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, network: "eip155:43114" });
         const status = await sdk.keys.getActive();
         assert.equal(status.hasSession, true);
         assert.equal(status.keyId, "key_abc");
@@ -1470,7 +1550,7 @@ test("keys.get and keys.revoke refuse to call the server without a stored token"
         throw new Error("server must NOT be called when the SDK has no token");
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, chainId: 43114 });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, network: "eip155:43114" });
         await assert.rejects(() => sdk.keys.get("key_abc"), (err: unknown) => err instanceof BadRequestError);
         await assert.rejects(() => sdk.keys.revoke("key_abc"), (err: unknown) => err instanceof BadRequestError);
         assert.equal(server.calls.length, 0);
@@ -1487,7 +1567,7 @@ test("keys.revoke sends DELETE /api/keys/:id with the caller's JWT and leaves th
         sendJson(res, 200, { success: true, keyId: "key_abc" });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, chainId: 43114, composeKey: "compose-jwt-abc" });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
         const result = await sdk.keys.revoke("key_abc");
         assert.equal(result.success, true);
         // Revoking a key does NOT clear the caller's token; the caller may be
@@ -1512,7 +1592,7 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
         x402Support: true,
         dnaHash: "hash_agent",
         walletAddress: WALLET,
-        chain: 43113,
+        chain: "eip155:43113",
         model: "gpt-4.1-mini",
         licensePrice: "0",
         licenses: 0,
@@ -1637,10 +1717,10 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
             assert.equal(req.method, "POST");
             assert.equal(req.headers.authorization, "Bearer compose-local");
             assert.equal(req.headers["x-session-user-address"], WALLET);
-            assert.equal(req.headers["x-chain-id"], "43113");
+            assert.equal(req.headers["x-network-id"], "eip155:43113");
             const body = JSON.parse(req.body);
             assert.equal(body.userAddress, WALLET);
-            assert.equal(body.chainId, 43113);
+            assert.equal(body.network, "eip155:43113");
             assert.equal(body.agentWallet, "0x00000000000000000000000000000000000000a1");
             assert.equal(body.deviceId, "device-local-1");
             sendJson(res, 201, {
@@ -1667,7 +1747,7 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
                 context: {
                     agentWallet: "0x00000000000000000000000000000000000000a1",
                     userAddress: WALLET,
-                    chainId: 43113,
+                    network: "eip155:43113",
                     key: { keyId: "key_1", token: "compose-local", expiresAt: 1_800_000_000_000 },
                     session: { sessionId: "key_1", budget: "1000000", duration: 60000, expiresAt: 1_800_000_000_000 },
                     market: { entry: "local", agentWallet: "0x00000000000000000000000000000000000000a1", agentCardCid: "bafytest" },
@@ -1697,7 +1777,7 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
                     agentCardCid: body.agentCardCid,
                     localVersion: body.localVersion,
                     deployedAt: body.deployedAt,
-                    chainId: body.chainId,
+                    network: body.network,
                     registeredAt: 1,
                     updatedAt: 1,
                 },
@@ -1710,17 +1790,17 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
             const body = JSON.parse(req.body);
             assert.equal(body.userAddress, WALLET);
             assert.equal(body.peers[0].peerId, "peer-1");
-            sendJson(res, 200, { success: true, upserted: 1, chainId: 43113 });
+            sendJson(res, 200, { success: true, upserted: 1, network: "eip155:43113" });
             return;
         }
 
         if (req.path === "/api/local/network/peers") {
             assert.equal(req.method, "GET");
             assert.equal(req.query.get("userAddress"), WALLET);
-            assert.equal(req.query.get("chainId"), "43113");
+            assert.equal(req.query.get("network"), "eip155:43113");
             sendJson(res, 200, {
                 success: true,
-                chainId: 43113,
+                network: "eip155:43113",
                 userAddress: WALLET,
                 peers: [{ peerId: "peer-1", lastSeenAt: 1, stale: false, caps: ["chat"], listenMultiaddrs: [] }],
             });
@@ -1772,8 +1852,8 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-local",
+            network: "eip155:43113",
+            key: "compose-local",
         });
 
         const linked = await sdk.local.link.create({
@@ -1834,13 +1914,13 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
         if (req.path === "/api/dispenser/claim") {
             assert.equal(req.method, "POST");
             const body = JSON.parse(req.body);
-            assert.deepEqual(body, { address: WALLET, chainId: 43113 });
+            assert.deepEqual(body, { address: WALLET, network: "eip155:43113" });
             sendJson(res, 200, {
                 success: true,
                 txHash: "0xclaim",
                 amount: "1000000",
                 amountFormatted: "$1.00 USDC",
-                chainId: 43113,
+                network: "eip155:43113",
                 chainName: "Avalanche Fuji",
             });
             return;
@@ -1851,7 +1931,7 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
             sendJson(res, 200, {
                 dispensers: [
                     {
-                        chainId: 43113,
+                        network: "eip155:43113",
                         chainName: "Avalanche Fuji",
                         available: true,
                         remainingClaims: 999,
@@ -1871,9 +1951,9 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
             return;
         }
 
-        if (req.path === "/api/dispenser/status/43113") {
+        if (req.path === "/api/dispenser/status/eip155%3A43113") {
             assert.equal(req.method, "GET");
-            sendJson(res, 200, { available: true, status: { chainId: 43113, chainName: "Avalanche Fuji" } });
+            sendJson(res, 200, { available: true, status: { network: "eip155:43113", chainName: "Avalanche Fuji" } });
             return;
         }
 
@@ -1885,7 +1965,7 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
 
         assert.equal(req.path, "/api/settlement/status");
         assert.equal(req.method, "GET");
-        assert.equal(req.query.get("chainId"), "43113");
+        assert.equal(req.query.get("network"), "eip155:43113");
         assert.equal(req.headers.authorization, "Bearer compose-settlement");
         assert.equal(req.headers["x-session-user-address"], WALLET);
         sendJson(res, 200, {
@@ -1894,7 +1974,7 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
                 budgetLimit: "1000000",
                 budgetUsed: "25",
                 budgetRemaining: "999975",
-                chainId: 43113,
+                network: "eip155:43113",
             },
         });
     });
@@ -1902,8 +1982,8 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-settlement",
+            network: "eip155:43113",
+            key: "compose-settlement",
         });
 
         const claim = await sdk.dispenser.claim();
@@ -1912,7 +1992,7 @@ test("dispenser and settlement wrap public claim and status routes", async () =>
         const status = await sdk.dispenser.status();
         assert.equal(status.dispensers[0].available, true);
 
-        const chainStatus = await sdk.dispenser.status(43113);
+        const chainStatus = await sdk.dispenser.status("eip155:43113");
         assert.equal(chainStatus.available, true);
 
         const check = await sdk.dispenser.check();
@@ -1932,7 +2012,7 @@ test("permissions and accounts use direct API routes", async () => {
         if (req.path === "/permissions" && req.method === "GET") {
             assert.equal(req.headers.authorization, "Bearer compose-direct");
             assert.equal(req.headers["x-session-user-address"], WALLET);
-            assert.equal(req.headers["x-chain-id"], "43113");
+            assert.equal(req.headers["x-network-id"], "eip155:43113");
             assert.equal(req.method, "GET");
             assert.equal(req.query.get("userAddress"), WALLET);
             assert.equal(req.query.get("agentWallet"), agentWallet);
@@ -2069,8 +2149,8 @@ test("permissions and accounts use direct API routes", async () => {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-direct",
+            network: "eip155:43113",
+            key: "compose-direct",
         });
         const agentWallet = "0x0000000000000000000000000000000000000002";
 
@@ -2121,7 +2201,7 @@ test("channels helpers use direct routes without Compose payment/session headers
         seen.push(req);
         assert.equal(req.headers.authorization, undefined);
         assert.equal(req.headers["x-session-user-address"], undefined);
-        assert.equal(req.headers["x-chain-id"], undefined);
+        assert.equal(req.headers["x-network-id"], undefined);
         assert.equal(req.headers["x-run-id"], undefined);
         assert.equal(req.headers["payment-signature"], undefined);
         assert.equal(req.headers["x-payment-test"], undefined);
@@ -2188,12 +2268,12 @@ test("channels helpers use direct routes without Compose payment/session headers
             baseUrl: "https://api.example.test",
             channelsUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-channels",
+            network: "eip155:43113",
+            key: "compose-channels",
             defaultHeaders: {
                 Authorization: "Bearer default",
                 "x-session-user-address": WALLET,
-                "x-chain-id": "43113",
+                "x-network-id": "eip155:43113",
                 "x-run-id": "run_default",
                 "PAYMENT-SIGNATURE": "signed",
                 "x-payment-test": "bad",
@@ -2252,9 +2332,8 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
         sendJson(res, 200, {
             chains: [
                 {
-                    chainId: 43114,
-                    name: "Avalanche C-Chain",
                     network: "eip155:43114",
+                    name: "Avalanche C-Chain",
                     shortName: "Avalanche",
                     isTestnet: false,
                     explorer: "https://avascan.info",
@@ -2264,13 +2343,13 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
                     decimals: 6,
                 },
             ],
-            defaultChainId: 43114,
+            defaultNetwork: "eip155:43114",
         });
     });
     try {
         const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
         const chains = await sdk.x402.facilitator.chains();
-        assert.equal(chains.defaultChainId, 43114);
+        assert.equal(chains.defaultNetwork, "eip155:43114");
         assert.equal(chains.chains[0].network, "eip155:43114");
         assert.equal(chains.chains[0].decimals, 6);
         assert.deepEqual([...chains.chains[0].schemes], ["exact", "upto"]);
@@ -2305,7 +2384,7 @@ test("x402.payments wraps prepare, settle, abort, and model metering routes", as
             assert.equal(req.method, "POST");
             assert.equal(req.headers.authorization, "Bearer compose-jwt-payments");
             assert.equal(req.headers["x-session-user-address"], WALLET);
-            assert.equal(req.headers["x-chain-id"], "43113");
+            assert.equal(req.headers["x-network-id"], "eip155:43113");
             assert.equal(req.headers["x-x402-max-amount-wei"], "1000000");
             assert.equal(req.headers["x-idempotency-key"], "intent-1");
             const body = JSON.parse(req.body);
@@ -2396,8 +2475,8 @@ test("x402.payments wraps prepare, settle, abort, and model metering routes", as
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-payments",
+            network: "eip155:43113",
+            key: "compose-jwt-payments",
         });
 
         const prepared = await sdk.x402.payments.prepare({
@@ -2489,7 +2568,7 @@ test("inference auto-negotiates raw x402 when no Compose Key is present", async 
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
+            network: "eip155:43113",
             x402Signer: (challenge) => {
                 signerCalls += 1;
                 assert.deepEqual(challenge.paymentRequired, paymentRequired);
@@ -2550,8 +2629,8 @@ test("sdk.fetch and sdk.x402.fetch negotiate x402 v2 PAYMENT-REQUIRED challenges
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43113,
-            composeKey: "compose-jwt-should-be-suppressed-on-x402-retry",
+            network: "eip155:43113",
+            key: "compose-jwt-should-be-suppressed-on-x402-retry",
             x402Signer: (challenge) => {
                 signerCalls += 1;
                 assert.deepEqual(challenge.paymentRequired, paymentRequired);
@@ -2619,7 +2698,7 @@ test("createX402EvmSigner creates a real v2 upto payment payload", async () => {
         path: "/agent/0xabc/stream",
         url: "https://api.compose.market/agent/0xabc/stream",
         userAddress: WALLET,
-        chainId: 43113,
+        network: "eip155:43113",
         maxAmountWei: "1000000",
     });
 
@@ -2655,7 +2734,7 @@ test("paymentMode x402 suppresses an instance Compose Key", async () => {
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43113, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43113", userAddress: WALLET });
         const result = await sdk.inference.responses.create(
             { model: "gpt-4.1-mini", input: "hi" },
             { paymentMode: "x402", paymentSignature: "already-signed", x402MaxAmountWei: "1000000" },
@@ -2672,12 +2751,31 @@ test("paymentMode x402 suppresses an instance Compose Key", async () => {
 
 test("inference.responses.create returns typed data + receipt from header and JSON mirror", async () => {
     const receiptHeaderBase64 = Buffer.from(JSON.stringify({
-        user: WALLET,
-        runId: "run_mock_chat",
-        duration: "1s",
+        finalAmountWei: "12345",
+        providerAmountWei: "12000",
+        platformFeeWei: "345",
+        network: "eip155:43114",
+        settledAt: 1710000000000,
+        userAddress: WALLET,
+        subject: "openai:gpt-4.1-mini",
+        lineItems: [{
+            key: "tokens.total",
+            unit: "token",
+            quantity: 5,
+            unitPriceUsd: 0.000001,
+            amountWei: "12345",
+        }],
         bills: [{
+            kind: "model",
+            amountWei: "12345",
+            lineItems: [{
+                key: "tokens.total",
+                unit: "token",
+                quantity: 5,
+                unitPriceUsd: 0.000001,
+                amountWei: "12345",
+            }],
             agent: "Direct model call",
-            depth: 0,
             model: "gpt-4.1-mini",
             tokens: { input: 3, output: 2 },
             tools: [],
@@ -2713,15 +2811,36 @@ test("inference.responses.create returns typed data + receipt from header and JS
             output: [{ type: "output_text", role: "assistant", text: "Hi!" }],
             usage: { input_tokens: 3, output_tokens: 2, total_tokens: 5 },
             receipt: {
-                user: WALLET,
-                runId: "run_mock_chat",
-                duration: "1s",
-                bills: [],
+                final_amount_wei: "12345",
+                provider_amount_wei: "12000",
+                platform_fee_wei: "345",
+                network: "eip155:43114",
+                settled_at: 1710000000000,
+                user_address: WALLET,
+                subject: "openai:gpt-4.1-mini",
+                line_items: [{
+                    key: "tokens.total",
+                    unit: "token",
+                    quantity: 5,
+                    unit_price_usd: 0.000001,
+                    amount_wei: "12345",
+                }],
+                bills: [{
+                    kind: "model",
+                    amount_wei: "12345",
+                    line_items: [{
+                        key: "tokens.total",
+                        unit: "token",
+                        quantity: 5,
+                        unit_price_usd: 0.000001,
+                        amount_wei: "12345",
+                    }],
+                }],
             },
         }));
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         const { data, receipt, requestId } = await sdk.inference.responses.create({
             model: "gpt-4.1-mini",
             input: "Say hi.",
@@ -2730,7 +2849,11 @@ test("inference.responses.create returns typed data + receipt from header and JS
         assert.equal(data.output[0].text, "Hi!");
         assert.equal(requestId, "req_mock_chat");
         assert.ok(receipt);
-        assert.equal(receipt!.runId, "run_mock_chat");
+        assert.equal(receipt!.userAddress, WALLET);
+        assert.equal(receipt!.finalAmountWei, "12345");
+        assert.equal(receipt!.network, "eip155:43114");
+        assert.equal(receipt!.lineItems?.[0].amountWei, "12345");
+        assert.equal(receipt!.bills?.[0].kind, "model");
         assert.equal(receipt!.bills?.[0].total, "0.012345 USDC");
     } finally {
         await server.close();
@@ -2760,7 +2883,7 @@ test("inference.responses.create forwards universal attachments without capabili
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         const result = await sdk.inference.responses.create({
             model: "gpt-4.1-mini",
             input: "Read these.",
@@ -2793,6 +2916,31 @@ test("inference.responses.create forwards rich native inference fields unchanged
         });
         assert.deepEqual(body.stream_options, { include_usage: false, include_obfuscation: true });
         assert.equal(body.parallel_tool_calls, true);
+        assert.equal(body.previous_response_id, "resp_parallel_calls");
+        assert.deepEqual(body.input, [
+            {
+                type: "reasoning",
+                id: "rs_plan",
+                summary: [{ type: "summary_text", text: "Use both results." }],
+                encrypted_content: "opaque-reasoning",
+            },
+            {
+                type: "function_call",
+                id: "fc_weather",
+                call_id: "call_weather",
+                name: "weather",
+                arguments: "{\"city\":\"Rome\"}",
+            },
+            {
+                type: "function_call",
+                id: "fc_time",
+                call_id: "call_time",
+                name: "time",
+                arguments: "{\"city\":\"Tokyo\"}",
+            },
+            { type: "function_call_output", call_id: "call_weather", output: "21 C" },
+            { type: "function_call_output", call_id: "call_time", output: "09:30" },
+        ]);
         assert.deepEqual(body.reasoning, { effort: "medium", summary: "auto" });
         assert.equal(body.reasoningEffort, "low");
         assert.equal(body.promptCacheKey, "thread-abc");
@@ -2804,11 +2952,9 @@ test("inference.responses.create forwards rich native inference fields unchanged
         assert.deepEqual(body.tools, [
             {
                 type: "function",
-                function: {
-                    name: "deploy",
-                    parameters: { type: "object", properties: {} },
-                    strict: true,
-                },
+                name: "deploy",
+                parameters: { type: "object", properties: {} },
+                strict: true,
             },
         ]);
 
@@ -2826,10 +2972,34 @@ test("inference.responses.create forwards rich native inference fields unchanged
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         const result = await sdk.inference.responses.create({
             model: "gpt-5.5",
-            input: [{ role: "developer", content: "Return JSON." }, { role: "user", content: "Deploy" }],
+            previous_response_id: "resp_parallel_calls",
+            input: [
+                {
+                    type: "reasoning",
+                    id: "rs_plan",
+                    summary: [{ type: "summary_text", text: "Use both results." }],
+                    encrypted_content: "opaque-reasoning",
+                },
+                {
+                    type: "function_call",
+                    id: "fc_weather",
+                    call_id: "call_weather",
+                    name: "weather",
+                    arguments: "{\"city\":\"Rome\"}",
+                },
+                {
+                    type: "function_call",
+                    id: "fc_time",
+                    call_id: "call_time",
+                    name: "time",
+                    arguments: "{\"city\":\"Tokyo\"}",
+                },
+                { type: "function_call_output", call_id: "call_weather", output: "21 C" },
+                { type: "function_call_output", call_id: "call_time", output: "09:30" },
+            ],
             response_format: {
                 type: "json_schema",
                 json_schema: {
@@ -2851,11 +3021,9 @@ test("inference.responses.create forwards rich native inference fields unchanged
             tools: [
                 {
                     type: "function",
-                    function: {
-                        name: "deploy",
-                        parameters: { type: "object", properties: {} },
-                        strict: true,
-                    },
+                    name: "deploy",
+                    parameters: { type: "object", properties: {} },
+                    strict: true,
                 },
             ],
         });
@@ -2898,7 +3066,7 @@ test("inference.responses.create forwards multimodal fields and strips provider 
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         const result = await sdk.inference.responses.create({
             model: "cloudflare/@cf/meta/llama-3.3-70b-instruct-fp8-fast",
             input: [{ type: "input_text", text: "Render a deployment card" }],
@@ -2928,7 +3096,7 @@ test("inference.responses.create rejects stream: true; caller must use .stream()
         throw new Error("server must NOT be called when stream: true is passed to create()");
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         await assert.rejects(
             () => sdk.inference.responses.create({
                 model: "gpt-4.1-mini",
@@ -3022,7 +3190,7 @@ test("inference calls forward X-Idempotency-Key when provided via options", asyn
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, composeKey: "compose-jwt-abc", chainId: 43114, userAddress: WALLET });
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl, key: "compose-jwt-abc", network: "eip155:43114", userAddress: WALLET });
         await sdk.inference.responses.create(
             { model: "gpt-4.1-mini", input: "hi" },
             { idempotencyKey: "idem_abc123" },

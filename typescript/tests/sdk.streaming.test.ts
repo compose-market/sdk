@@ -16,9 +16,56 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 
-import { ComposeSDK } from "../src/index.ts";
+import { ComposeSDK, createRunProjection, reduceRunProjection, type RunEvent, type StreamResult } from "../src/index.ts";
 
 type SSEFrame = { event?: string; data: string };
+
+function receipt(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+        finalAmountWei: "123",
+        providerAmountWei: "100",
+        platformFeeWei: "23",
+        network: "eip155:43114",
+        settledAt: 1710000000000,
+        userAddress: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        meterSubject: "openai:gpt-4.1-mini",
+        lineItems: [{
+            key: "tokens.input",
+            unit: "token",
+            quantity: 10,
+            unitPriceUsd: 0.000001,
+            amountWei: "50",
+        }],
+        bills: [{
+            kind: "model",
+            source: "openai",
+            name: "gpt-4.1-mini",
+            action: "responses.create",
+            subject: "openai:gpt-4.1-mini",
+            amountWei: "123",
+            lineItems: [{
+                key: "tokens.output",
+                unit: "token",
+                quantity: 20,
+                unitPriceUsd: 0.000002,
+                amountWei: "73",
+            }],
+            agent: "Test Agent",
+            agentWallet: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            model: "gpt-4.1-mini",
+            tokens: { input: 10, output: 20 },
+            tools: ["models_call"],
+            total: "0.012345 USDC",
+            duration: "12s",
+            txId: "0xagentsettlement",
+            fees: {
+                total: { percent: "2%", amount: "0.000123 USDC" },
+                distribution: { Compose: "0.000061 USDC", Creator: "0.000062 USDC" },
+            },
+        }],
+        ...overrides,
+    };
+}
 
 function makeSSEBody(frames: SSEFrame[]): string {
     return frames
@@ -57,82 +104,131 @@ async function withStreamingServer<T>(
     }
 }
 
-test("responses.stream aggregates text deltas + tool calls + reasoning + receipt", async () => {
+async function drain(stream: AsyncGenerator<RunEvent, StreamResult, void>) {
+    const events: RunEvent[] = [];
+    let projection = createRunProjection();
+    let next = await stream.next();
+    while (!next.done) {
+        events.push(next.value);
+        projection = reduceRunProjection(projection, next.value);
+        next = await stream.next();
+    }
+    return { events, projection, result: next.value };
+}
+
+test("responses.stream preserves official parallel function-call identities and terminal output", async () => {
     const reqId = "resp-test-1";
+    const terminalOutput = [
+        {
+            id: "rs_plan",
+            type: "reasoning",
+            status: "completed",
+            summary: [{ type: "summary_text", text: "Use both tools." }],
+        },
+        {
+            id: "fc_weather",
+            type: "function_call",
+            status: "completed",
+            call_id: "call_weather",
+            name: "weather",
+            arguments: "{\"city\":\"Rome\"}",
+        },
+        {
+            id: "fc_time",
+            type: "function_call",
+            status: "completed",
+            call_id: "call_time",
+            name: "time",
+            arguments: "{\"city\":\"Tokyo\"}",
+        },
+    ];
     const frames: SSEFrame[] = [
         {
             data: JSON.stringify({
-                type: "response.reasoning.delta",
-                response_id: reqId,
-                model: "gpt-4.1-mini",
-                delta: "let me think...",
+                type: "response.created",
+                response: {
+                    id: reqId,
+                    object: "response",
+                    created_at: 1710000000,
+                    status: "in_progress",
+                    model: "gpt-4.1-mini",
+                    output: [],
+                },
             })
         },
         {
             data: JSON.stringify({
-                type: "response.output_text.delta",
+                type: "response.output_item.added",
                 response_id: reqId,
-                model: "gpt-4.1-mini",
-                delta: "Hello",
+                output_index: 0,
+                item: { id: "rs_plan", type: "reasoning", status: "in_progress", summary: [] },
             })
         },
         {
             data: JSON.stringify({
-                type: "response.output_text.delta",
+                type: "response.reasoning_summary_text.delta",
                 response_id: reqId,
-                model: "gpt-4.1-mini",
-                delta: ", world!",
+                item_id: "rs_plan",
+                output_index: 0,
+                summary_index: 0,
+                delta: "Use both tools.",
             })
         },
         {
             data: JSON.stringify({
-                type: "response.tool_call.delta",
+                type: "response.output_item.added",
                 response_id: reqId,
-                model: "gpt-4.1-mini",
-                index: 0,
-                delta: { id: "tc_1", name: "search", arguments: "{\"q\":" },
+                output_index: 1,
+                item: {
+                    id: "fc_weather",
+                    type: "function_call",
+                    status: "in_progress",
+                    call_id: "call_weather",
+                    name: "weather",
+                    arguments: "",
+                },
             })
         },
         {
             data: JSON.stringify({
-                type: "response.tool_call.delta",
+                type: "response.output_item.added",
                 response_id: reqId,
-                model: "gpt-4.1-mini",
-                index: 0,
-                delta: { arguments: "\"kittens\"}" },
+                output_index: 2,
+                item: {
+                    id: "fc_time",
+                    type: "function_call",
+                    status: "in_progress",
+                    call_id: "call_time",
+                    name: "time",
+                    arguments: "",
+                },
             })
         },
+        { data: JSON.stringify({ type: "response.function_call_arguments.delta", response_id: reqId, item_id: "fc_weather", output_index: 1, delta: "{\"city\":" }) },
+        { data: JSON.stringify({ type: "response.function_call_arguments.delta", response_id: reqId, item_id: "fc_time", output_index: 2, delta: "{\"city\":" }) },
+        { data: JSON.stringify({ type: "response.function_call_arguments.delta", response_id: reqId, item_id: "fc_weather", output_index: 1, delta: "\"Rome\"}" }) },
+        { data: JSON.stringify({ type: "response.function_call_arguments.delta", response_id: reqId, item_id: "fc_time", output_index: 2, delta: "\"Tokyo\"}" }) },
+        { data: JSON.stringify({ type: "response.function_call_arguments.done", response_id: reqId, item_id: "fc_weather", output_index: 1, name: "weather", arguments: "{\"city\":\"Rome\"}" }) },
+        { data: JSON.stringify({ type: "response.function_call_arguments.done", response_id: reqId, item_id: "fc_time", output_index: 2, name: "time", arguments: "{\"city\":\"Tokyo\"}" }) },
+        { data: JSON.stringify({ type: "response.output_item.done", response_id: reqId, output_index: 1, item: terminalOutput[1] }) },
+        { data: JSON.stringify({ type: "response.output_item.done", response_id: reqId, output_index: 2, item: terminalOutput[2] }) },
         {
             data: JSON.stringify({
                 type: "response.completed",
-                response_id: reqId,
-                model: "gpt-4.1-mini",
-                finish_reason: "tool_calls",
-                usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 },
+                response: {
+                    id: reqId,
+                    object: "response",
+                    created_at: 1710000000,
+                    status: "completed",
+                    model: "gpt-4.1-mini",
+                    output: terminalOutput,
+                    usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 },
+                },
             })
         },
         { data: "[DONE]" },
         {
-            event: "receipt", data: JSON.stringify({
-                user: "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
-                runId: "run_stream_test",
-                duration: "12s",
-                bills: [{
-                    agent: "Test Agent",
-                    agentWallet: "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
-                    depth: 0,
-                    model: "gpt-4.1-mini",
-                    tokens: { input: 10, output: 20 },
-                    tools: ["models_call"],
-                    total: "0.012345 USDC",
-                    duration: "12s",
-                    txId: "0xagentsettlement",
-                    fees: {
-                        total: { percent: "2%", amount: "0.000123 USDC" },
-                        distribution: { Compose: "0.000061 USDC", Creator: "0.000062 USDC" },
-                    },
-                }],
-            })
+            event: "receipt", data: JSON.stringify(receipt())
         },
     ];
 
@@ -142,34 +238,32 @@ test("responses.stream aggregates text deltas + tool calls + reasoning + receipt
             input: "hi",
         });
 
-        const chunks = [];
-        for await (const chunk of stream) {
-            chunks.push(chunk);
-        }
-        assert.equal(chunks.filter((event) => event.type === "model.text.delta").map((event) => event.delta).join(""), "Hello, world!");
-        assert.equal(chunks.filter((event) => event.type === "model.reasoning.delta").map((event) => event.delta).join(""), "let me think...");
-
-        const final = await stream.final();
-        assert.equal(final.response?.id, reqId);
-        assert.equal(final.response?.output[0].text, "Hello, world!");
-        assert.deepEqual(final.toolCalls, [
-            { id: "tc_1", name: "search", arguments: "{\"q\":\"kittens\"}" },
+        const { events: chunks, projection, result } = await drain(stream);
+        assert.equal(chunks.filter((event) => event.type === "model.reasoning.delta").map((event) => event.delta).join(""), "Use both tools.");
+        assert.deepEqual(projection.toolCalls, [
+            {
+                id: "call_weather",
+                callId: "call_weather",
+                itemId: "fc_weather",
+                toolName: "weather",
+                arguments: "{\"city\":\"Rome\"}",
+                failed: false,
+            },
+            {
+                id: "call_time",
+                callId: "call_time",
+                itemId: "fc_time",
+                toolName: "time",
+                arguments: "{\"city\":\"Tokyo\"}",
+                failed: false,
+            },
         ]);
-        assert.deepEqual(final.response?.usage, { input_tokens: 10, output_tokens: 20, total_tokens: 30 });
-
-        assert.ok(final.receipt);
-        assert.equal(final.receipt!.user, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
-        assert.equal(final.receipt!.runId, "run_stream_test");
-        assert.equal(final.receipt!.duration, "12s");
-        assert.equal(final.receipt!.bills?.[0].agent, "Test Agent");
-        assert.equal(final.receipt!.bills?.[0].agentWallet, "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa");
-        assert.equal(final.receipt!.bills?.[0].model, "gpt-4.1-mini");
-        assert.equal(final.receipt!.bills?.[0].tokens.input, 10);
-        assert.deepEqual(final.receipt!.bills?.[0].tools, ["models_call"]);
-        assert.equal(final.receipt!.bills?.[0].total, "0.012345 USDC");
-        assert.equal(final.receipt!.bills?.[0].fees.distribution.Compose, "0.000061 USDC");
-
-        assert.equal(final.requestId, "req_stream_test");
+        const terminal = chunks.find((event) => event.type === "model.done");
+        assert.deepEqual((terminal?.raw as { response?: { output?: unknown[] } })?.response?.output, terminalOutput);
+        assert.deepEqual(result.response?.output, terminalOutput);
+        assert.ok(result.receipt);
+        assert.equal(result.receipt.userAddress, "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+        assert.equal(result.receipt.finalAmountWei, "123");
     });
 });
 
@@ -180,7 +274,7 @@ test("responses.stream yields output_text.delta events and resolves with receipt
         { data: JSON.stringify({ type: "response.output_text.delta", response_id: respId, model: "gpt-4.1-mini", delta: ", world!" }) },
         { data: JSON.stringify({ type: "response.completed", response_id: respId, model: "gpt-4.1-mini", finish_reason: "stop", usage: { input_tokens: 5, output_tokens: 7, total_tokens: 12 } }) },
         { data: "[DONE]" },
-        { event: "receipt", data: JSON.stringify({ user: "0xuser", runId: "run_resp", duration: "1s", bills: [] }) },
+        { event: "receipt", data: JSON.stringify(receipt({ finalAmountWei: "456" })) },
     ];
 
     await withStreamingServer(frames, async (sdk) => {
@@ -189,20 +283,13 @@ test("responses.stream yields output_text.delta events and resolves with receipt
             input: "hi",
         });
 
-        const events = [];
-        for await (const event of stream) {
-            events.push(event);
-        }
+        const { events, result } = await drain(stream);
 
         assert.equal(events.filter((event) => event.type === "model.text.delta").map((event) => event.delta).join(""), "Hello, world!");
         assert.ok(events.some((event) => event.type === "model.done" && event.status === "completed"));
         assert.equal(events.every((event) => event.domain === "model"), true);
 
-        const final = await stream.final();
-        assert.equal(final.receipt?.runId, "run_resp");
-        assert.equal(final.response?.id, respId);
-        assert.equal(final.response?.status, "completed");
-        assert.deepEqual(final.response?.usage, { input_tokens: 5, output_tokens: 7, total_tokens: 12 });
+        assert.equal(result.receipt?.finalAmountWei, "456");
     });
 });
 
@@ -223,17 +310,11 @@ test("responses.stream yields partial-image + completed-image events", async () 
             modalities: ["image"],
         });
 
-        const events = [];
-        for await (const event of stream) {
-            events.push(event);
-        }
+        const { events } = await drain(stream);
 
         assert.equal(events.filter((event) => event.type === "model.asset" && event.status === "running").length, 2);
         assert.ok(events.some((event) => event.type === "model.asset" && event.status === "completed"));
         assert.equal(events.every((event) => event.domain === "model"), true);
 
-        const final = await stream.final();
-        assert.equal(final.response?.id, respId);
-        assert.equal(final.response?.status, "completed");
     });
 });

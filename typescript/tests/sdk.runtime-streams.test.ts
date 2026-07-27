@@ -8,23 +8,52 @@ import test from "node:test";
 import {
     ComposeSDK,
     createActivityState,
+    createRunProjection,
     reduceActivityState,
+    reduceRunProjection,
     type ModelEvent,
     type RunEvent,
-    type ToolCallLifecycleEvent,
     type WorkflowEvent,
 } from "../src/index.ts";
 
 const WALLET = "0x0000000000000000000000000000000000000001";
 
-test("sdk stream params extend the core-owned control type", () => {
-    const types = readFileSync(resolve(import.meta.dirname, "../src/types/index.ts"), "utf8");
-    const agent = readFileSync(resolve(import.meta.dirname, "../src/resources/agent.ts"), "utf8");
+function runtimeReceipt(finalAmountWei: string): Record<string, unknown> {
+    return {
+        finalAmountWei,
+        providerAmountWei: finalAmountWei,
+        platformFeeWei: "0",
+        network: "eip155:43114",
+        settledAt: 1710000000000,
+        userAddress: WALLET,
+        subject: "runtime:test",
+        bills: [{
+            kind: "agent",
+            source: "runtime",
+            amountWei: finalAmountWei,
+            lineItems: [{
+                key: "runtime.turn",
+                unit: "turn",
+                quantity: 1,
+                unitPriceUsd: 0.000001,
+                amountWei: finalAmountWei,
+            }],
+        }],
+    };
+}
 
-    assert.match(types, /AgentStreamControls/);
-    assert.match(types, /interface AgentStreamCreateParams extends AgentStreamControls/);
-    assert.match(agent, /params\.mode/);
-    assert.match(agent, /params\.constraints/);
+test("sdk stream resources delegate parsing to core", () => {
+    const agent = readFileSync(resolve(import.meta.dirname, "../src/resources/agent.ts"), "utf8");
+    const workflow = readFileSync(resolve(import.meta.dirname, "../src/resources/workflow.ts"), "utf8");
+    const inference = readFileSync(resolve(import.meta.dirname, "../src/resources/inference.ts"), "utf8");
+
+    for (const source of [agent, workflow, inference]) {
+        assert.match(source, /streamEvents/);
+        assert.doesNotMatch(source, /parseSSEStream/);
+        assert.doesNotMatch(source, /decodeActivityEvent|decodeModelEvent/);
+    }
+    assert.match(workflow, /\/workflow\/.*\/stream/);
+    assert.doesNotMatch(workflow, /\/chat/);
 });
 
 async function withRuntimeSSEServer(
@@ -59,20 +88,16 @@ test("sdk.agent.stream yields ordered activity/model events and preserves final 
             res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Here are" } }] })}\n\n`);
             res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: " the results." } }] })}\n\n`);
             res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
-            res.write(`event: receipt\ndata: ${JSON.stringify({ user: WALLET, runId: "run_agent_receipt", duration: "1s", bills: [] })}\n\n`);
+            res.write(`event: receipt\ndata: ${JSON.stringify(runtimeReceipt("111"))}\n\n`);
             res.end();
         },
         async (baseUrl) => {
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
-                composeKey: "compose-jwt-abc",
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
             });
-            const toolEvents: ToolCallLifecycleEvent[] = [];
-            sdk.events.on("toolCallStart", (e) => toolEvents.push(e));
-            sdk.events.on("toolCallEnd", (e) => toolEvents.push(e));
-
             const stream = sdk.agent.stream({
                 agentWallet: "0xagent",
                 message: "hi",
@@ -80,7 +105,13 @@ test("sdk.agent.stream yields ordered activity/model events and preserves final 
                 userAddress: WALLET,
             });
             const events: RunEvent[] = [];
-            for await (const ev of stream) events.push(ev);
+            let projection = createRunProjection();
+            let next = await stream.next();
+            while (!next.done) {
+                events.push(next.value);
+                projection = reduceRunProjection(projection, next.value);
+                next = await stream.next();
+            }
 
             assert.ok(events.some((event) => event.domain === "activity" && event.type === "activity.thinking"));
             assert.ok(events.some((event) => event.domain === "activity" && event.type === "activity.tool" && event.status === "running"));
@@ -88,13 +119,10 @@ test("sdk.agent.stream yields ordered activity/model events and preserves final 
             assert.ok(events.some((event) => event.domain === "model" && event.type === "model.reasoning.delta"));
             assert.equal(events.filter((event) => event.domain === "model" && event.type === "model.text.delta").map((event) => event.delta).join(""), "Here are the results.");
 
-            const final = await stream.final();
-            assert.equal(final.text, "Here are the results.");
-            assert.equal(final.toolCalls.length, 1);
-            assert.equal(final.toolCalls[0].toolName, "web_search");
-            assert.equal(final.requestId, "req_agent_1");
-            assert.equal(final.receipt?.runId, "run_agent_receipt");
-            assert.equal(toolEvents.filter((event) => event.source === "agent").length, 2);
+            assert.equal(projection.text, "Here are the results.");
+            assert.equal(projection.toolCalls[0]?.toolName, "web_search");
+            assert.equal(next.value.receipt?.userAddress, WALLET);
+            assert.equal(next.value.receipt?.finalAmountWei, "111");
         },
     );
 });
@@ -127,8 +155,8 @@ test("sdk.agent.stream forwards an already-loaded agent card to the runtime body
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
-                composeKey: "compose-jwt-abc",
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
             });
 
             const stream = sdk.agent.stream({
@@ -164,8 +192,8 @@ test("sdk.agent.stream forwards structured MSM controls to the runtime body", as
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
-                composeKey: "compose-jwt-abc",
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
             });
 
             const stream = sdk.agent.stream({
@@ -220,7 +248,7 @@ test("sdk.agent.stream reduces proposal and child-agent frames into one tree", a
             res.end();
         },
         async (baseUrl) => {
-            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, chainId: 43114, composeKey: "compose-jwt-abc" });
+            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
             const stream = sdk.agent.stream({
                 agentWallet: "0xagent",
                 message: "plan",
@@ -255,11 +283,11 @@ test("sdk.workflow.stream yields workflow action/tool/result events", async () =
             res.write(`event: tool_end\ndata: ${JSON.stringify({ toolName: "lookup", message: "done" })}\n\n`);
             res.write(`event: result\ndata: ${JSON.stringify({ output: "workflow result" })}\n\n`);
             res.write(`data: [DONE]\n\n`);
-            res.write(`event: receipt\ndata: ${JSON.stringify({ user: WALLET, runId: "run_workflow_receipt", duration: "1s", bills: [] })}\n\n`);
+            res.write(`event: receipt\ndata: ${JSON.stringify(runtimeReceipt("222"))}\n\n`);
             res.end();
         },
         async (baseUrl) => {
-            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, chainId: 43114, composeKey: "compose-jwt-abc" });
+            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
             const stream = sdk.workflow.stream({
                 workflowWallet: "0xworkflow",
                 message: "run",
@@ -268,15 +296,20 @@ test("sdk.workflow.stream yields workflow action/tool/result events", async () =
             });
 
             const events: WorkflowEvent[] = [];
-            for await (const event of stream) events.push(event);
+            let projection = createRunProjection();
+            let next = await stream.next();
+            while (!next.done) {
+                events.push(next.value);
+                projection = reduceRunProjection(projection, next.value);
+                next = await stream.next();
+            }
             assert.ok(events.some((event) => event.domain === "activity" && event.kind === "run"));
             assert.ok(events.some((event) => event.domain === "activity" && event.kind === "tool"));
             assert.ok(events.some((event) => event.domain === "activity" && event.kind === "message" && event.delta === "workflow result"));
 
-            const final = await stream.final();
-            assert.equal(final.text, "workflow result");
-            assert.equal(final.requestId, "req_workflow_1");
-            assert.equal(final.receipt?.runId, "run_workflow_receipt");
+            assert.equal(projection.text, "workflow result");
+            assert.equal(next.value.receipt?.userAddress, WALLET);
+            assert.equal(next.value.receipt?.finalAmountWei, "222");
         },
     );
 });
@@ -310,7 +343,7 @@ test("sdk.workflow.stream preserves real nested model asset events", async () =>
             res.end();
         },
         async (baseUrl) => {
-            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, chainId: 43114, composeKey: "compose-jwt-abc" });
+            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
             const stream = sdk.workflow.stream({
                 workflowWallet: "0xworkflow",
                 message: "run",
@@ -319,14 +352,15 @@ test("sdk.workflow.stream preserves real nested model asset events", async () =>
             });
 
             const events: WorkflowEvent[] = [];
-            for await (const event of stream) events.push(event);
+            let next = await stream.next();
+            while (!next.done) {
+                events.push(next.value);
+                next = await stream.next();
+            }
             const asset = events.find((event): event is ModelEvent => event.domain === "model" && event.type === "model.asset");
             assert.equal(asset?.asset?.kind, "image");
             assert.equal(asset?.asset?.url, "https://cdn.example/image.png");
 
-            const final = await stream.final();
-            assert.equal(final.text, "workflow result");
-            assert.equal(final.requestId, "req_workflow_model_1");
         },
     );
 });

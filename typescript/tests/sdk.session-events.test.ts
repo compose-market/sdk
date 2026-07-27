@@ -17,7 +17,7 @@ import test from "node:test";
 
 import {
     ComposeSDK,
-    type ComposeAlert,
+    type Alert,
     type SessionActiveEvent,
     type SessionExpiredEvent,
     type SessionLeaseEvent,
@@ -29,9 +29,9 @@ type FrameScript = Array<{ event: "session-active" | "session-expired" | "sessio
 
 async function withSessionEventsServer(
     script: FrameScript,
-    run: (baseUrl: string, calls: Array<{ userAddress: string; chainId: string }>) => Promise<void>,
+    run: (baseUrl: string, calls: Array<{ userAddress: string; network: string }>) => Promise<void>,
 ): Promise<void> {
-    const calls: Array<{ userAddress: string; chainId: string }> = [];
+    const calls: Array<{ userAddress: string; network: string }> = [];
     const server: Server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
         if (!req.url || !req.url.startsWith("/api/session/events")) {
             res.writeHead(404); res.end(); return;
@@ -39,7 +39,7 @@ async function withSessionEventsServer(
         const url = new URL(req.url, "http://unused");
         calls.push({
             userAddress: url.searchParams.get("userAddress") ?? "",
-            chainId: url.searchParams.get("chainId") ?? "",
+            network: url.searchParams.get("network") ?? "",
         });
 
         res.writeHead(200, {
@@ -80,7 +80,7 @@ test("session.subscribe yields session-active events and emits them on the bus",
                 event: "session-active",
                 data: {
                     userAddress: WALLET,
-                    chainId: 43114,
+                    network: "eip155:43114",
                     expiresAt: Date.now() + 60_000,
                     budgetRemaining: "9500000",
                     budgetLimit: "10000000",
@@ -94,7 +94,7 @@ test("session.subscribe yields session-active events and emits them on the bus",
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
             });
 
@@ -111,7 +111,7 @@ test("session.subscribe yields session-active events and emits them on the bus",
             assert.equal(first.done, false);
             assert.equal((first.value as SessionActiveEvent).type, "session-active");
             assert.equal((first.value as SessionActiveEvent).userAddress, WALLET);
-            assert.equal((first.value as SessionActiveEvent).chainId, 43114);
+            assert.equal((first.value as SessionActiveEvent).network, "eip155:43114");
             assert.equal((first.value as SessionActiveEvent).budgetRemaining, "9500000");
 
             // Event bus received the same frame.
@@ -120,7 +120,7 @@ test("session.subscribe yields session-active events and emits them on the bus",
 
             // Server saw the right query params.
             assert.equal(calls[0].userAddress, WALLET);
-            assert.equal(calls[0].chainId, "43114");
+            assert.equal(calls[0].network, "eip155:43114");
         },
     );
 });
@@ -132,7 +132,7 @@ test("session.subscribe emits session-expired both via iterator and event bus", 
                 event: "session-expired",
                 data: {
                     userAddress: WALLET,
-                    chainId: 43114,
+                    network: "eip155:43114",
                     reason: "budget-depleted",
                     message: "Session budget exhausted",
                     action: "revoke",
@@ -144,7 +144,7 @@ test("session.subscribe emits session-expired both via iterator and event bus", 
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
             });
 
@@ -173,7 +173,7 @@ test("session.subscribe keeps one stream open across active and expired frames",
                 event: "session-active",
                 data: {
                     userAddress: WALLET,
-                    chainId: 43114,
+                    network: "eip155:43114",
                     expiresAt: Date.now() + 60_000,
                     budgetRemaining: "9500000",
                     budgetLimit: "10000000",
@@ -187,7 +187,7 @@ test("session.subscribe keeps one stream open across active and expired frames",
                 delayMs: 25,
                 data: {
                     userAddress: WALLET,
-                    chainId: 43114,
+                    network: "eip155:43114",
                     reason: "expired",
                     message: "Session expired",
                     timestamp: Date.now(),
@@ -198,7 +198,7 @@ test("session.subscribe keeps one stream open across active and expired frames",
             const sdk = new ComposeSDK({
                 baseUrl,
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
             });
 
@@ -234,7 +234,7 @@ test("session.subscribe treats session-lease as normal rotation", async () => {
             res.write(`event: session-active\n`);
             res.write(`data: ${JSON.stringify({
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 budgetRemaining: "9000000",
                 budgetLimit: "10000000",
                 budgetUsed: "1000000",
@@ -249,14 +249,14 @@ test("session.subscribe treats session-lease as normal rotation", async () => {
                 scope: "session",
                 message: "rotating",
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 leaseMs: 60000,
                 retryAfterMs: 1,
             })}\n\n`);
             res.write(`event: session-lease\n`);
             res.write(`data: ${JSON.stringify({
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 reason: "lease-expired",
                 leaseMs: 60000,
                 retryAfterMs: 1,
@@ -266,7 +266,7 @@ test("session.subscribe treats session-lease as normal rotation", async () => {
         }
 
         res.write(`event: session-expired\n`);
-        res.write(`data: ${JSON.stringify({ userAddress: WALLET, chainId: 43114, reason: "expired" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ userAddress: WALLET, network: "eip155:43114", reason: "expired" })}\n\n`);
         res.end();
     });
 
@@ -276,11 +276,11 @@ test("session.subscribe treats session-lease as normal rotation", async () => {
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
         });
 
-        const alerts: ComposeAlert[] = [];
+        const alerts: Alert[] = [];
         sdk.events.on("alert", (event) => { alerts.push(event); });
 
         const iter = sdk.session.subscribe({ reconnectMaxDelayMs: 10 })[Symbol.asyncIterator]();
@@ -329,14 +329,14 @@ test("session.subscribe backs off and reconnects after duplicate stream 204", as
         res.write(`event: session-active\n`);
         res.write(`data: ${JSON.stringify({
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             budgetRemaining: "9000000",
             budgetLimit: "10000000",
             budgetUsed: "1000000",
             budgetLocked: "0",
         })}\n\n`);
         res.write(`event: session-expired\n`);
-        res.write(`data: ${JSON.stringify({ userAddress: WALLET, chainId: 43114, reason: "expired" })}\n\n`);
+        res.write(`data: ${JSON.stringify({ userAddress: WALLET, network: "eip155:43114", reason: "expired" })}\n\n`);
         res.end();
     });
 
@@ -346,7 +346,7 @@ test("session.subscribe backs off and reconnects after duplicate stream 204", as
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
         });
 
@@ -381,7 +381,7 @@ test("session.subscribe abort closes the active request without reconnecting", a
         res.write(`event: session-active\n`);
         res.write(`data: ${JSON.stringify({
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             budgetRemaining: "9000000",
             budgetLimit: "10000000",
             budgetUsed: "1000000",
@@ -395,7 +395,7 @@ test("session.subscribe abort closes the active request without reconnecting", a
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
         });
 
@@ -433,7 +433,7 @@ test("session.subscribe shares one underlying stream per wallet and chain", asyn
             res.write(`event: session-active\n`);
             res.write(`data: ${JSON.stringify({
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 budgetRemaining: "9000000",
                 budgetLimit: "10000000",
                 budgetUsed: "1000000",
@@ -448,7 +448,7 @@ test("session.subscribe shares one underlying stream per wallet and chain", asyn
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
         });
 
@@ -491,7 +491,7 @@ test("session.subscribe closes the shared stream only after the last subscriber 
             res.write(`event: session-active\n`);
             res.write(`data: ${JSON.stringify({
                 userAddress: WALLET,
-                chainId: 43114,
+                network: "eip155:43114",
                 budgetRemaining: "9000000",
                 budgetLimit: "10000000",
                 budgetUsed: "1000000",
@@ -506,7 +506,7 @@ test("session.subscribe closes the shared stream only after the last subscriber 
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             retry: { maxRetries: 0, initialDelayMs: 1, maxDelayMs: 2, jitter: false },
         });
 

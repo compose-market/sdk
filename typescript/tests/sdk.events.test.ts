@@ -73,8 +73,8 @@ test("Completion carries budget + sessionInvalidReason from response headers", a
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
         });
         const result = await sdk.inference.responses.create({
             model: "gpt-4.1-mini",
@@ -94,12 +94,31 @@ test("Completion carries budget + sessionInvalidReason from response headers", a
 
 test("sdk.events emits budget + receipt on every billable response", async () => {
     const receiptHeader = encodeReceiptHeader({
-        user: WALLET,
-        runId: "run_events_1",
-        duration: "1s",
+        finalAmountWei: "12345",
+        providerAmountWei: "12000",
+        platformFeeWei: "345",
+        network: "eip155:43114",
+        settledAt: 1710000000000,
+        userAddress: WALLET,
+        subject: "openai:gpt-4.1-mini",
+        lineItems: [{
+            key: "tokens.total",
+            unit: "token",
+            quantity: 2,
+            unitPriceUsd: 0.000001,
+            amountWei: "12345",
+        }],
         bills: [{
+            kind: "model",
+            amountWei: "12345",
+            lineItems: [{
+                key: "tokens.total",
+                unit: "token",
+                quantity: 2,
+                unitPriceUsd: 0.000001,
+                amountWei: "12345",
+            }],
             agent: "Direct model call",
-            depth: 0,
             model: "gpt-4.1-mini",
             tokens: { input: 1, output: 1 },
             tools: [],
@@ -131,12 +150,12 @@ test("sdk.events emits budget + receipt on every billable response", async () =>
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
         });
 
-        const budgetEvents: Array<{ snapshot: { remainingWei: string | null }; requestId: string | null; userAddress: string | null; chainId: number | null }> = [];
-        const receiptEvents: Array<{ receipt: { runId?: string; bills?: Array<{ total: string }> }; source: string }> = [];
+        const budgetEvents: Array<{ snapshot: { remainingWei: string | null }; requestId: string | null; userAddress: string | null; network: string | null }> = [];
+        const receiptEvents: Array<{ receipt: { finalAmountWei: string; userAddress?: string; bills?: Array<{ kind: string; amountWei: string; total?: string }> }; source: string }> = [];
         sdk.events.on("budget", (event) => { budgetEvents.push(event); });
         sdk.events.on("receipt", (event) => { receiptEvents.push(event); });
 
@@ -149,10 +168,13 @@ test("sdk.events emits budget + receipt on every billable response", async () =>
         assert.equal(budgetEvents[0].snapshot.remainingWei, "9500000");
         assert.equal(budgetEvents[0].requestId, "req_events_1");
         assert.equal(budgetEvents[0].userAddress, WALLET);
-        assert.equal(budgetEvents[0].chainId, 43114);
+        assert.equal(budgetEvents[0].network, "eip155:43114");
 
         assert.equal(receiptEvents.length, 1);
-        assert.equal(receiptEvents[0].receipt.runId, "run_events_1");
+        assert.equal(receiptEvents[0].receipt.userAddress, WALLET);
+        assert.equal(receiptEvents[0].receipt.finalAmountWei, "12345");
+        assert.equal(receiptEvents[0].receipt.bills?.[0].kind, "model");
+        assert.equal(receiptEvents[0].receipt.bills?.[0].amountWei, "12345");
         assert.equal(receiptEvents[0].receipt.bills?.[0].total, "0.012345 USDC");
         assert.equal(receiptEvents[0].source, "response-header");
     } finally {
@@ -181,10 +203,10 @@ test("sdk.events emits sessionInvalid when x-session-invalid is set", async () =
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
         });
-        const invalidEvents: Array<{ reason: string; userAddress: string | null; chainId: number | null }> = [];
+        const invalidEvents: Array<{ reason: string; userAddress: string | null; network: string | null }> = [];
         sdk.events.on("sessionInvalid", (event) => { invalidEvents.push(event); });
 
         const result = await sdk.inference.responses.create({
@@ -219,8 +241,8 @@ test("sdk.events.on returns a disposer that unsubscribes the listener", async ()
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
         });
         let count = 0;
         const dispose = sdk.events.on("budget", () => { count += 1; });
@@ -259,8 +281,8 @@ test("sdk.events.once fires exactly once regardless of how many events arrive", 
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-abc",
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
         });
         let count = 0;
         sdk.events.once("budget", () => { count += 1; });
@@ -300,7 +322,7 @@ test("storage adapter persists Compose Key tokens across SDK instances", async (
                 budgetRemaining: "5000000",
                 createdAt: Date.now(),
                 expiresAt: Date.now() + 60_000,
-                chainId: 43114,
+                network: "eip155:43114",
             }));
             return;
         }
@@ -312,7 +334,7 @@ test("storage adapter persists Compose Key tokens across SDK instances", async (
         const sdk1 = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             storage,
         });
         await sdk1.keys.create({ purpose: "session", budgetUsd: "5", durationHours: 1 });
@@ -323,7 +345,7 @@ test("storage adapter persists Compose Key tokens across SDK instances", async (
         const sdk2 = new ComposeSDK({
             baseUrl: server.baseUrl,
             userAddress: WALLET,
-            chainId: 43114,
+            network: "eip155:43114",
             storage,
         });
         assert.equal(sdk2.keys.currentToken(), "compose-persisted-jwt");
@@ -394,7 +416,7 @@ test("sdk.fetch is a drop-in fetch that injects auth headers and fires the event
     const rawServer = createRawServer((req, res) => {
         seenAuth = String(req.headers["authorization"] ?? "");
         seenAddress = String(req.headers["x-session-user-address"] ?? "");
-        seenChain = String(req.headers["x-chain-id"] ?? "");
+        seenChain = String(req.headers["x-network-id"] ?? "");
         res.writeHead(200, {
             "content-type": "application/json",
             "x-session-budget-remaining": "9999000",
@@ -408,8 +430,8 @@ test("sdk.fetch is a drop-in fetch that injects auth headers and fires the event
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
-            chainId: 43114,
-            composeKey: "compose-jwt-xyz",
+            network: "eip155:43114",
+            key: "compose-jwt-xyz",
         });
         const budgetEvents: Array<{ snapshot: { remainingWei: string | null } }> = [];
         sdk.events.on("budget", (event) => { budgetEvents.push(event); });
@@ -423,7 +445,7 @@ test("sdk.fetch is a drop-in fetch that injects auth headers and fires the event
         assert.equal(resp.status, 200);
         assert.equal(seenAuth, "Bearer compose-jwt-xyz");
         assert.equal(seenAddress, WALLET);
-        assert.equal(seenChain, "43114");
+        assert.equal(seenChain, "eip155:43114");
         assert.equal(budgetEvents.length, 1);
         assert.equal(budgetEvents[0].snapshot.remainingWei, "9999000");
     } finally {

@@ -3,8 +3,7 @@
  *
  * Covers the behavior the SDK owns end-to-end:
  *   - Error hierarchy + discriminators (instanceof + code)
- *   - SSE parser with multi-frame, multi-event, [DONE] termination
- *   - Receipt header encode/decode round-trip (url-safe base64)
+ *   - Core-owned SSE/receipt helpers re-exported through the SDK
  *   - Webhook HMAC verification (valid, stale timestamp, tampered body)
  *   - ComposeSDK constructor input validation
  */
@@ -21,8 +20,12 @@ import {
     TimeoutError,
     buildApiError,
     decodeReceiptHeader,
+    extractSessionBudgetFromResponse,
+    parseSSEStream,
 } from "../src/index.ts";
-import { parseSSEStream } from "../src/streaming/sse.ts";
+import { decodeReceiptHeader as coreDecodeReceiptHeader } from "@compose-market/core/sse/receipt";
+import { extractSessionBudgetFromResponse as coreExtractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
+import { parseSSEStream as coreParseSSEStream } from "@compose-market/core/transport";
 
 // ---------------------------------------------------------------------------
 // Error hierarchy
@@ -106,6 +109,12 @@ test("parseSSEStream extracts default `message` events plus named events", async
     ]);
 });
 
+test("SDK public streaming helpers are direct core re-exports", () => {
+    assert.equal(parseSSEStream, coreParseSSEStream);
+    assert.equal(decodeReceiptHeader, coreDecodeReceiptHeader);
+    assert.equal(extractSessionBudgetFromResponse, coreExtractSessionBudgetFromResponse);
+});
+
 test("parseSSEStream joins multi-line data payloads with newlines", async () => {
     const body = bodyFromString("data: line1\ndata: line2\ndata: line3\n\n");
     const frames = [];
@@ -132,12 +141,29 @@ test("parseSSEStream tolerates CRLF line endings and flushes a trailing frame wi
 test("decodeReceiptHeader round-trips through encodeReceiptHeader shape", async () => {
     // Manually encode to mirror what the server emits (url-safe base64 of JSON).
     const receipt = {
-        user: "0xuser",
-        runId: "run_test",
-        duration: "1s",
+        finalAmountWei: "123",
+        network: "eip155:43114",
+        settledAt: 1710000000000,
+        userAddress: "0x1111111111111111111111111111111111111111",
+        subject: "openai:gpt-4.1-mini",
+        lineItems: [{
+            key: "tokens.input",
+            unit: "token",
+            quantity: 10,
+            unitPriceUsd: 0.000001,
+            amountWei: "50",
+        }],
         bills: [{
+            kind: "model",
+            amountWei: "123",
+            lineItems: [{
+                key: "tokens.output",
+                unit: "token",
+                quantity: 20,
+                unitPriceUsd: 0.000002,
+                amountWei: "73",
+            }],
             agent: "Direct model call",
-            depth: 0,
             model: "gpt-4.1-mini",
             tokens: { input: 10 },
             tools: [],
@@ -197,7 +223,7 @@ test("webhooks.verify rejects stale timestamp outside the tolerance window", asy
 
 test("ComposeSDK constructor rejects malformed userAddress synchronously", () => {
     assert.throws(
-        () => new ComposeSDK({ userAddress: "not-a-wallet", chainId: 43114 }),
+        () => new ComposeSDK({ userAddress: "not-a-wallet", network: "eip155:43114" }),
         (err: unknown) => err instanceof BadRequestError,
     );
 });
@@ -205,11 +231,24 @@ test("ComposeSDK constructor rejects malformed userAddress synchronously", () =>
 test("ComposeSDK constructor accepts a valid EVM address and normalizes casing", () => {
     const sdk = new ComposeSDK({
         userAddress: "0xABCDEF0123456789abcdef0123456789abcdef01",
-        chainId: 43114,
+        network: "eip155:43114",
     });
     const current = sdk.wallets.current();
     assert.equal(current.address, "0xabcdef0123456789abcdef0123456789abcdef01");
-    assert.equal(current.chainId, 43114);
+    assert.equal(current.network, "eip155:43114");
+});
+
+test("ComposeSDK constructor accepts SVM addresses and Solana networks", () => {
+    const svmAddress = "7Y2s3v5b8kN9pQ1rT4uV6wX8yZaBcDeFgHjKmNpQrSt";
+    const sdk = new ComposeSDK({
+        userAddress: svmAddress,
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    });
+
+    assert.deepEqual(sdk.wallets.current(), {
+        address: svmAddress,
+        network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1",
+    });
 });
 
 
