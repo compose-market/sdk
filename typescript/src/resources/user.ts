@@ -1,0 +1,59 @@
+import type { HttpClient } from "../http.js";
+import { BadRequestError } from "../errors.js";
+
+export interface WalletPairRecord {
+    evmAddress: string;
+    svmAddress: string;
+}
+
+function pair(value: unknown): WalletPairRecord {
+    if (!value || typeof value !== "object") {
+        throw new BadRequestError({ message: "User pair response is invalid" });
+    }
+    const record = value as Record<string, unknown>;
+    if (typeof record.evmAddress !== "string" || typeof record.svmAddress !== "string") {
+        throw new BadRequestError({ message: "User pair response is invalid" });
+    }
+    return { evmAddress: record.evmAddress, svmAddress: record.svmAddress };
+}
+
+export class UserResource {
+    constructor(private readonly client: HttpClient) { }
+
+    async set(input: WalletPairRecord): Promise<WalletPairRecord> {
+        if (!input || typeof input.evmAddress !== "string" || typeof input.svmAddress !== "string") {
+            throw new BadRequestError({ message: "evmAddress and svmAddress are required" });
+        }
+        const response = await this.client.request<unknown>({
+            method: "PUT",
+            path: "/api/user",
+            body: {
+                evmAddress: input.evmAddress,
+                svmAddress: input.svmAddress,
+            },
+            stripDefaultHeaders: [
+                "authorization",
+                "payment-signature",
+                "x-network-id",
+                "x-session-user-address",
+            ],
+        });
+        return pair(response);
+    }
+
+    async get(address: string): Promise<WalletPairRecord> {
+        const lookup = typeof address === "string" ? address.trim() : "";
+        if (!lookup) throw new BadRequestError({ message: "address is required" });
+        const response = await this.client.request<unknown>({
+            method: "GET",
+            path: `/api/user/${encodeURIComponent(lookup)}`,
+            stripDefaultHeaders: [
+                "authorization",
+                "payment-signature",
+                "x-network-id",
+                "x-session-user-address",
+            ],
+        });
+        return pair(response);
+    }
+}
