@@ -33,6 +33,8 @@ export interface FacilitatorChain {
     isTestnet: boolean;
     /** The URL of the block explorer. */
     explorer: string;
+    /** Optional query string required to select the correct explorer cluster. */
+    explorerQuery?: string;
     /** The RPC endpoint URL for this chain. */
     rpcUrl: string;
     assetAddress: string;
