@@ -1,26 +1,36 @@
 import type { APIPromise, HttpClient } from "../http.js";
-import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
+import { DomainEventsResource, type DomainEventsOptions } from "./updates.js";
+import type { DomainEvent } from "../types/index.js";
 import type {
     InferenceAnalyticsFilters,
     InferenceAnalyticsResponse,
 } from "@compose-market/core/analytics/inference";
 
-interface AnalyticsContext {
-    getWalletMaybe(): { address: string | null; network: NetworkId | null };
+export interface AnalyticsGetOptions {
+    userAddress: string;
+}
+
+function serializeNetworks(networks: string[] | undefined): string | undefined {
+    if (!networks || networks.length === 0) return undefined;
+    return [...new Set(networks)].sort().join(",");
 }
 
 export class Analytics {
-    constructor(
-        private readonly client: HttpClient,
-        private readonly ctx: AnalyticsContext,
-    ) { }
+    private readonly events: DomainEventsResource;
 
-    get(filters: InferenceAnalyticsFilters = {}): APIPromise<InferenceAnalyticsResponse> {
-        const wallet = this.ctx.getWalletMaybe();
-        if (!wallet.address) {
+    constructor(private readonly client: HttpClient) {
+        this.events = new DomainEventsResource(client, "inference-analytics", "/api/analytics/inference/events");
+    }
+
+    get(
+        filters: InferenceAnalyticsFilters = {},
+        options?: AnalyticsGetOptions,
+    ): APIPromise<InferenceAnalyticsResponse> {
+        const userAddress = options?.userAddress;
+        if (!userAddress) {
             throw new BadRequestError({
-                message: "analytics requires wallet context. Call sdk.wallets.attach({ address, network }) first.",
+                message: "analytics.get() requires options.userAddress.",
             });
         }
         return this.client.request<InferenceAnalyticsResponse>({
@@ -28,9 +38,14 @@ export class Analytics {
             path: "/api/analytics/inference",
             query: {
                 ...filters,
-                network: filters.network ?? wallet.network ?? undefined,
+                networks: serializeNetworks(filters.networks),
             },
-            headers: { userAddress: wallet.address },
+            headers: { userAddress },
+            stripDefaultHeaders: ["authorization", "payment-signature", "x-network-id"],
         });
+    }
+
+    subscribe(options: DomainEventsOptions): AsyncIterable<DomainEvent> {
+        return this.events.subscribe(options);
     }
 }

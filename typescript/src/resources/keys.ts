@@ -7,6 +7,8 @@ import type {
     KeyRecord,
 } from "../types/index.js";
 import { BadRequestError } from "../errors.js";
+import { DomainEventsResource, type DomainEventsOptions } from "./updates.js";
+import type { DomainEvent } from "../types/index.js";
 
 export interface KeyCreateParams {
     purpose: KeyPurpose;
@@ -18,6 +20,10 @@ export interface KeyCreateParams {
     expiresAt?: number;
     network?: NetworkId;
     name?: string;
+}
+
+export interface KeyListParams {
+    userAddress: string;
 }
 
 function assertPositiveAtomicString(value: string, fieldName: string): string {
@@ -96,6 +102,8 @@ function resolveExpiresAt(input: Pick<KeyCreateParams, "durationHours" | "expire
 }
 
 export class KeysResource {
+    private readonly events: DomainEventsResource;
+
     constructor(
         private readonly client: HttpClient,
         private readonly ctx: {
@@ -105,7 +113,9 @@ export class KeysResource {
             getToken(): string | null;
             clearToken(): void;
         },
-    ) { }
+    ) {
+        this.events = new DomainEventsResource(client, "keys", "/api/keys/events");
+    }
 
     async create(input: KeyCreateParams): Promise<KeyCreateResponse> {
         const wallet = this.ctx.getWallet();
@@ -152,17 +162,26 @@ export class KeysResource {
         return response;
     }
 
-    async list(): Promise<KeyRecord[]> {
-        const wallet = this.ctx.getWallet();
+    async list(input: KeyListParams): Promise<KeyRecord[]> {
+        const userAddress = input?.userAddress;
+        if (!userAddress) {
+            throw new BadRequestError({
+                message: "keys.list() requires userAddress.",
+            });
+        }
         const result = await this.client.request<{ keys: KeyRecord[] }>({
             method: "GET",
             path: "/api/keys",
             headers: {
-                userAddress: wallet.address,
-                network: wallet.network,
+                userAddress,
             },
+            stripDefaultHeaders: ["authorization", "payment-signature", "x-network-id"],
         });
         return result.keys;
+    }
+
+    subscribe(options: DomainEventsOptions): AsyncIterable<DomainEvent> {
+        return this.events.subscribe(options);
     }
 
     /**
