@@ -3,14 +3,14 @@ import { parseSSEStream, type SSEFrame } from "@compose-market/core/transport";
 import type { HttpClient } from "../http.js";
 import { BadRequestError } from "../errors.js";
 import type {
-    DomainEvent,
-    DomainEventDomain,
-    DomainInvalidationEvent,
-    DomainInvalidationReason,
+    Event,
+    EventDomain,
+    InvalidationEvent,
+    InvalidationReason,
 } from "../types/index.js";
 
 const WALLET_ADDRESS = /^(?:0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
-const REASONS = new Set<DomainInvalidationReason>([
+const REASONS = new Set<InvalidationReason>([
     "created",
     "revoked",
     "budget",
@@ -18,7 +18,7 @@ const REASONS = new Set<DomainInvalidationReason>([
     "telemetry",
 ]);
 
-export interface DomainEventsOptions {
+export interface EventsOptions {
     userAddress: string;
     signal?: AbortSignal;
 }
@@ -67,7 +67,7 @@ function retryAfterMs(error: unknown): number | undefined {
         : undefined;
 }
 
-function parseFrame(frame: SSEFrame, domain: DomainEventDomain): DomainEvent | null {
+function parseFrame(frame: SSEFrame, domain: EventDomain): Event | null {
     let input: Record<string, unknown>;
     try {
         const parsed = JSON.parse(frame.data) as unknown;
@@ -80,11 +80,11 @@ function parseFrame(frame: SSEFrame, domain: DomainEventDomain): DomainEvent | n
     if (input.type === "ready") {
         return { type: "ready", domain, timestamp: input.timestamp };
     }
-    if (input.type === "invalidate" && typeof input.reason === "string" && REASONS.has(input.reason as DomainInvalidationReason)) {
+    if (input.type === "invalidate" && typeof input.reason === "string" && REASONS.has(input.reason as InvalidationReason)) {
         return {
             type: "invalidate",
             domain,
-            reason: input.reason as DomainInvalidationEvent["reason"],
+            reason: input.reason as InvalidationEvent["reason"],
             timestamp: input.timestamp,
         };
     }
@@ -108,14 +108,14 @@ function parseFrame(frame: SSEFrame, domain: DomainEventDomain): DomainEvent | n
     return null;
 }
 
-export class DomainEventsResource {
+export class EventsResource {
     constructor(
         private readonly client: HttpClient,
-        private readonly domain: DomainEventDomain,
+        private readonly domain: EventDomain,
         private readonly path: string,
     ) { }
 
-    subscribe(options: DomainEventsOptions): AsyncIterable<DomainEvent> {
+    subscribe(options: EventsOptions): AsyncIterable<Event> {
         const userAddress = typeof options?.userAddress === "string" ? options.userAddress.trim() : "";
         if (!WALLET_ADDRESS.test(userAddress)) {
             throw new BadRequestError({ message: "domain subscription requires userAddress" });
@@ -123,13 +123,13 @@ export class DomainEventsResource {
         const normalized = userAddress.startsWith("0x") ? userAddress.toLowerCase() : userAddress;
         const self = this;
         return {
-            [Symbol.asyncIterator](): AsyncIterator<DomainEvent> {
+            [Symbol.asyncIterator](): AsyncIterator<Event> {
                 return self.stream({ ...options, userAddress: normalized });
             },
         };
     }
 
-    private async *stream(options: DomainEventsOptions): AsyncGenerator<DomainEvent, void, void> {
+    private async *stream(options: EventsOptions): AsyncGenerator<Event, void, void> {
         let attempt = 0;
         while (!options.signal?.aborted) {
             try {
@@ -176,7 +176,7 @@ export class DomainEventsResource {
     private async *consume(
         body: ReadableStream<Uint8Array>,
         signal?: AbortSignal,
-    ): AsyncGenerator<DomainEvent, ConsumeResult, void> {
+    ): AsyncGenerator<Event, ConsumeResult, void> {
         try {
             for await (const frame of parseSSEStream(body, { signal })) {
                 const event = parseFrame(frame, this.domain);

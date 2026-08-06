@@ -69,6 +69,7 @@ import { Channels } from "./resources/channels.js";
 import { Receipts } from "./resources/receipts.js";
 import { Analytics } from "./resources/analytics.js";
 import { SvmResource } from "./resources/svm.js";
+import { UserResource } from "./resources/user.js";
 import { instrumentBillableResponse } from "./resources/instrumentation.js";
 import { encodePaymentSignature } from "./resources/x402.js";
 import { BadRequestError } from "./errors.js";
@@ -128,6 +129,8 @@ export type { AccountsResource } from "./resources/accounts.js";
 export type { Channels } from "./resources/channels.js";
 export type { Receipts, ReceiptListOptions } from "./resources/receipts.js";
 export type { Analytics } from "./resources/analytics.js";
+export type { UserResource, WalletPairRecord } from "./resources/user.js";
+export type { EventsOptions } from "./resources/updates.js";
 export type * as InferenceAnalytics from "@compose-market/core/analytics/inference";
 export * as chains from "./chains/index.js";
 
@@ -336,6 +339,7 @@ export class ComposeSDK {
     readonly receipts: Receipts;
     readonly analytics: Analytics;
     readonly svm: SvmResource;
+    readonly user: UserResource;
 
     readonly wallets: {
         attach: (input: { address: string; network: NetworkId; signer?: X402PaymentSigner }) => void;
@@ -381,7 +385,7 @@ export class ComposeSDK {
             this.key = options.key;
             this.persistToken(options.key);
         } else if (this.userAddress && this.network) {
-             this.key = this.storage.getItem(
+            this.key = this.storage.getItem(
                 buildTokenStorageKey(this.tokenScope, this.userAddress, this.network),
             );
         } else {
@@ -508,10 +512,9 @@ export class ComposeSDK {
         this.receipts = new Receipts(this.http, {
             getWalletMaybe,
         });
-        this.analytics = new Analytics(this.http, {
-            getWalletMaybe,
-        });
+        this.analytics = new Analytics(this.http);
         this.svm = new SvmResource(this.http);
+        this.user = new UserResource(this.http);
         this.session = new SessionEventsNamespace(
             new SessionEventsResource(this.http, this.events),
             getWalletMaybe,

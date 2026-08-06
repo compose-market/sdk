@@ -7,8 +7,8 @@ import type {
     KeyRecord,
 } from "../types/index.js";
 import { BadRequestError } from "../errors.js";
-import { DomainEventsResource, type DomainEventsOptions } from "./updates.js";
-import type { DomainEvent } from "../types/index.js";
+import { EventsResource, type EventsOptions } from "./updates.js";
+import type { Event } from "../types/index.js";
 
 export interface KeyCreateParams {
     purpose: KeyPurpose;
@@ -102,7 +102,7 @@ function resolveExpiresAt(input: Pick<KeyCreateParams, "durationHours" | "expire
 }
 
 export class KeysResource {
-    private readonly events: DomainEventsResource;
+    private readonly events: EventsResource;
 
     constructor(
         private readonly client: HttpClient,
@@ -114,7 +114,7 @@ export class KeysResource {
             clearToken(): void;
         },
     ) {
-        this.events = new DomainEventsResource(client, "keys", "/api/keys/events");
+        this.events = new EventsResource(client, "keys", "/api/keys/events");
     }
 
     async create(input: KeyCreateParams): Promise<KeyCreateResponse> {
@@ -180,7 +180,7 @@ export class KeysResource {
         return result.keys;
     }
 
-    subscribe(options: DomainEventsOptions): AsyncIterable<DomainEvent> {
+    subscribe(options: EventsOptions): AsyncIterable<Event> {
         return this.events.subscribe(options);
     }
 

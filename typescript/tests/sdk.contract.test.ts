@@ -111,6 +111,8 @@ function sendJson(res: ServerResponse, status: number, body: unknown, headers: R
 
 // A wallet address syntactically valid for the SDK's format check.
 const WALLET = "0x0000000000000000000000000000000000000001";
+const OTHER_WALLET = "0x0000000000000000000000000000000000000002";
+const SVM_WALLET = "11111111111111111111111111111111";
 const SDK_PACKAGE_ROOT = new URL("../", import.meta.url);
 const SDK_REPO_ROOT = new URL("../../", import.meta.url);
 const SHARED_ROOT = new URL("shared/", SDK_REPO_ROOT);
@@ -414,20 +416,77 @@ test("receipts.list returns authenticated cumulative receipt history", async () 
     }
 });
 
-test("analytics.get sends wallet identity and canonical filters without compose key", async () => {
+test("sdk.user sets and resolves one exact EVM/SVM user record without execution context", async () => {
+    let putCalls = 0;
+    const server = await startMockServer((req, res) => {
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers["x-session-user-address"], undefined);
+        assert.equal(req.headers["x-network-id"], undefined);
+
+        if (req.method === "PUT") {
+            putCalls += 1;
+            assert.equal(req.path, "/api/user");
+            assert.deepEqual(JSON.parse(req.body), {
+                evmAddress: WALLET,
+                svmAddress: SVM_WALLET,
+            });
+        } else {
+            assert.equal(req.method, "GET");
+            assert.equal(req.path, `/api/user/${encodeURIComponent(SVM_WALLET)}`);
+            assert.equal(req.body, "");
+        }
+
+        sendJson(res, 200, {
+            evmAddress: WALLET,
+            svmAddress: SVM_WALLET,
+            adminAddress: OTHER_WALLET,
+            network: "eip155:43114",
+        });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            userAddress: OTHER_WALLET,
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
+        });
+        const input = {
+            evmAddress: WALLET,
+            svmAddress: SVM_WALLET,
+            adminAddress: OTHER_WALLET,
+        };
+
+        const first = await sdk.user.set(input);
+        const second = await sdk.user.set(input);
+        const resolved = await sdk.user.get(SVM_WALLET);
+
+        assert.equal(putCalls, 2);
+        assert.deepEqual(first, { evmAddress: WALLET, svmAddress: SVM_WALLET });
+        assert.deepEqual(second, first);
+        assert.deepEqual(resolved, first);
+        assert.deepEqual(sdk.wallets.current(), { address: OTHER_WALLET, network: "eip155:43114" });
+        assert.equal(sdk.keys.currentToken(), "compose-jwt-abc");
+    } finally {
+        await server.close();
+    }
+});
+
+test("analytics.get uses only its explicit identity and omits the attached execution network", async () => {
     const server = await startMockServer((req, res) => {
         assert.equal(req.method, "GET");
         assert.equal(req.path, "/api/analytics/inference");
         assert.equal(req.headers.authorization, undefined);
         assert.equal(req.headers["x-session-user-address"], WALLET);
         assert.equal(req.headers["x-network-id"], undefined);
-        assert.equal(req.query.get("network"), "eip155:43113");
+        assert.equal(req.query.has("network"), false);
+        assert.equal(req.query.has("networks"), false);
         assert.equal(req.query.get("type"), "text generation");
         assert.equal(req.query.get("model"), "gpt-4o");
 
         sendJson(res, 200, {
             kind: "inference",
-            filters: { network: "eip155:43113", type: "text generation", model: "gpt-4o", limit: 50 },
+            filters: { type: "text generation", model: "gpt-4o", limit: 50 },
             totals: {
                 requests: { total: 0, succeeded: 0, failed: 0, aborted: 0, streamed: 0 },
                 usage: { ["met" + "rics"]: {}, units: [] },
@@ -452,20 +511,72 @@ test("analytics.get sends wallet identity and canonical filters without compose 
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
-            userAddress: WALLET,
+            userAddress: OTHER_WALLET,
             network: "eip155:43113",
             key: "compose-jwt-abc",
         });
 
         const response = await sdk.analytics.get({
-            network: "eip155:43113",
             type: "text generation",
             model: "gpt-4o",
-        });
+        }, { userAddress: WALLET });
 
         assert.equal(response.kind, "inference");
-        assert.equal(response.filters.network, "eip155:43113");
+        assert.equal(response.filters.networks, undefined);
         assert.equal(response.totals.billing.finalAmountAtomic, "0");
+        assert.deepEqual(sdk.wallets.current(), { address: OTHER_WALLET, network: "eip155:43113" });
+        assert.equal(sdk.keys.currentToken(), "compose-jwt-abc");
+    } finally {
+        await server.close();
+    }
+});
+
+test("analytics.get rejects missing explicit identity without consulting an attached wallet", async () => {
+    const server = await startMockServer(() => {
+        throw new Error("server must not be called");
+    });
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43114",
+        });
+        assert.throws(
+            () => sdk.analytics.get({}),
+            (error: unknown) => error instanceof BadRequestError,
+        );
+        assert.equal(server.calls.length, 0);
+    } finally {
+        await server.close();
+    }
+});
+
+test("analytics.get accepts an explicit read-only address and serializes selected networks canonically", async () => {
+    const server = await startMockServer((req, res) => {
+        assert.equal(req.method, "GET");
+        assert.equal(req.path, "/api/analytics/inference");
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers["x-session-user-address"], WALLET);
+        assert.equal(req.headers["x-network-id"], undefined);
+        assert.equal(req.query.has("network"), false);
+        assert.equal(req.query.get("networks"), "eip155:43113,eip155:43114");
+
+        sendJson(res, 200, {
+            kind: "inference",
+            filters: { networks: ["eip155:43113", "eip155:43114"] },
+        });
+    });
+
+    try {
+        const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
+        const response = await sdk.analytics.get({
+            networks: ["eip155:43114", "eip155:43113", "eip155:43114"],
+        }, { userAddress: WALLET });
+
+        assert.deepEqual(response.filters.networks, ["eip155:43113", "eip155:43114"]);
+        assert.equal(sdk.wallets.current().address, null);
+        assert.equal(sdk.wallets.current().network, null);
+        assert.equal(sdk.keys.currentToken(), null);
     } finally {
         await server.close();
     }
@@ -1545,6 +1656,55 @@ test("keys.getActive sends GET /api/session and persists the returned session to
     }
 });
 
+test("keys.list accepts explicit read-only identity without attaching a wallet", async () => {
+    const server = await startMockServer((req, res) => {
+        assert.equal(req.method, "GET");
+        assert.equal(req.path, "/api/keys");
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers["x-session-user-address"], WALLET);
+        assert.equal(req.headers["x-network-id"], undefined);
+        sendJson(res, 200, { keys: [] });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            userAddress: OTHER_WALLET,
+            network: "eip155:43114",
+            key: "compose-jwt-abc",
+        });
+        const keys = await sdk.keys.list({
+            userAddress: WALLET,
+        });
+
+        assert.deepEqual(keys, []);
+        assert.deepEqual(sdk.wallets.current(), { address: OTHER_WALLET, network: "eip155:43114" });
+        assert.equal(sdk.keys.currentToken(), "compose-jwt-abc");
+    } finally {
+        await server.close();
+    }
+});
+
+test("keys.list rejects missing explicit identity without consulting an attached wallet", async () => {
+    const server = await startMockServer(() => {
+        throw new Error("server must not be called");
+    });
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43114",
+        });
+        await assert.rejects(
+            () => sdk.keys.list({} as { userAddress: string }),
+            (error: unknown) => error instanceof BadRequestError,
+        );
+        assert.equal(server.calls.length, 0);
+    } finally {
+        await server.close();
+    }
+});
+
 test("keys.get and keys.revoke refuse to call the server without a stored token", async () => {
     const server = await startMockServer(() => {
         throw new Error("server must NOT be called when the SDK has no token");
@@ -2337,6 +2497,7 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
                     shortName: "Avalanche",
                     isTestnet: false,
                     explorer: "https://avascan.info",
+                    explorerQuery: "view=compact",
                     usdcAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
                     schemes: ["exact", "upto"],
                     asset: "USDC",
@@ -2352,6 +2513,7 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
         assert.equal(chains.defaultNetwork, "eip155:43114");
         assert.equal(chains.chains[0].network, "eip155:43114");
         assert.equal(chains.chains[0].decimals, 6);
+        assert.equal(chains.chains[0].explorerQuery, "view=compact");
         assert.deepEqual([...chains.chains[0].schemes], ["exact", "upto"]);
     } finally {
         await server.close();

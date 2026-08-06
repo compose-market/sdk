@@ -88,10 +88,6 @@ async function $do(
 
   const headers = new Headers(compactMap({
     Accept: "application/json",
-    "x-network-id": encodeSimple("x-network-id", payload["x-network-id"], {
-      explode: false,
-      charEncoding: "none",
-    }),
     "x-session-user-address": encodeSimple(
       "x-session-user-address",
       payload["x-session-user-address"],

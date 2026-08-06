@@ -261,7 +261,6 @@ const sdk = new SDK({
 async function run() {
   const result = await sdk.keys.list({
     xSessionUserAddress: "0x1111111111111111111111111111111111111111",
-    xNetworkId: "<id>",
   });
 
   console.log(result);
@@ -287,7 +286,6 @@ const sdk = new SDKCore({
 async function run() {
   const res = await keysList(sdk, {
     xSessionUserAddress: "0x1111111111111111111111111111111111111111",
-    xNetworkId: "<id>",
   });
   if (res.ok) {
     const { value: result } = res;

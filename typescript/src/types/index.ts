@@ -408,8 +408,34 @@ export interface KeyRecord {
     revokedAt?: number;
     lastUsedAt?: number;
     name?: string;
-    network?: NetworkId;
+    network: NetworkId;
 }
+
+export type EventDomain = "keys" | "inference-analytics";
+export type InvalidationReason = "created" | "revoked" | "budget" | "expired" | "telemetry";
+
+export interface ReadyEvent {
+    type: "ready";
+    domain: EventDomain;
+    timestamp: string;
+}
+
+export interface InvalidationEvent {
+    type: "invalidate";
+    domain: EventDomain;
+    reason: InvalidationReason;
+    timestamp: string;
+}
+
+export interface LeaseEvent {
+    type: "lease";
+    domain: EventDomain;
+    timestamp: string;
+    leaseMs: number;
+    retryAfterMs: number;
+}
+
+export type Event = ReadyEvent | InvalidationEvent | LeaseEvent;
 
 export interface ActiveSessionMetadata {
     hasSession: boolean;

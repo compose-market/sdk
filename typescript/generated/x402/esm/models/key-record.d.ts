@@ -26,7 +26,7 @@ export type KeyRecord = {
     revokedAt?: number | undefined;
     lastUsedAt?: number | undefined;
     name?: string | undefined;
-    network?: string | undefined;
+    network: string;
 };
 /** @internal */
 export declare const KeyRecord$inboundSchema: z.ZodMiniType<KeyRecord, unknown>;

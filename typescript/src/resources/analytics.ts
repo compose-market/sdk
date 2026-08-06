@@ -1,7 +1,7 @@
 import type { APIPromise, HttpClient } from "../http.js";
 import { BadRequestError } from "../errors.js";
-import { DomainEventsResource, type DomainEventsOptions } from "./updates.js";
-import type { DomainEvent } from "../types/index.js";
+import { EventsResource, type EventsOptions } from "./updates.js";
+import type { Event } from "../types/index.js";
 import type {
     InferenceAnalyticsFilters,
     InferenceAnalyticsResponse,
@@ -17,10 +17,10 @@ function serializeNetworks(networks: string[] | undefined): string | undefined {
 }
 
 export class Analytics {
-    private readonly events: DomainEventsResource;
+    private readonly events: EventsResource;
 
     constructor(private readonly client: HttpClient) {
-        this.events = new DomainEventsResource(client, "inference-analytics", "/api/analytics/inference/events");
+        this.events = new EventsResource(client, "inference-analytics", "/api/analytics/inference/events");
     }
 
     get(
@@ -45,7 +45,7 @@ export class Analytics {
         });
     }
 
-    subscribe(options: DomainEventsOptions): AsyncIterable<DomainEvent> {
+    subscribe(options: EventsOptions): AsyncIterable<Event> {
         return this.events.subscribe(options);
     }
 }

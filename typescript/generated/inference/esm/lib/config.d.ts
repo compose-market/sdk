@@ -41,9 +41,9 @@ export type SDKOptions = {
 export declare function serverURLFromOptions(options: SDKOptions): URL | null;
 export declare const SDK_METADATA: {
     readonly language: "typescript";
-    readonly openapiDocVersion: "0.8.23";
-    readonly sdkVersion: "0.8.23";
+    readonly openapiDocVersion: "0.8.24";
+    readonly sdkVersion: "0.8.24";
     readonly genVersion: "2.924.0";
-    readonly userAgent: "speakeasy-sdk/typescript 0.8.23 2.924.0 0.8.22 openapi";
+    readonly userAgent: "speakeasy-sdk/typescript 0.8.24 2.924.0 0.8.22 openapi";
 };
 //# sourceMappingURL=config.d.ts.map

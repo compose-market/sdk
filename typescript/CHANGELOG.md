@@ -374,6 +374,6 @@ This release aligns with Compose api/ Phase 0 changes:
 - `GET /api/keys/:keyId` added for single-key inspection.
 - `GET /api/x402/facilitator/chains` added for chain metadata enumeration.
 - `X-Request-Id` is set on every response; `X-Receipt` on billable responses.
-- SSE streams emit named `receipt`, `compose.error`, `compose.video.status` events.
+- SSE streams emit named `receipt`, `compose.error`, `video.status` events.
 - CORS is unified (allow-list + `Vary: Origin` + explicit `Expose-Headers`).
 - `POST /api/payments/prepare` honors `X-Idempotency-Key` — replays return the original intent unchanged.

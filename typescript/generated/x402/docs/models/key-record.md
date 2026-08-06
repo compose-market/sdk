@@ -14,6 +14,7 @@ let value: KeyRecord = {
   budgetRemaining: "1000000",
   createdAt: 350552,
   expiresAt: 189156,
+  network: "eip155:43114",
 };
 ```
 
@@ -32,4 +33,4 @@ let value: KeyRecord = {
 | `revokedAt`                                       | *number*                                          | :heavy_minus_sign:                                | N/A                                               |                                                   |
 | `lastUsedAt`                                      | *number*                                          | :heavy_minus_sign:                                | N/A                                               |                                                   |
 | `name`                                            | *string*                                          | :heavy_minus_sign:                                | N/A                                               |                                                   |
-| `network`                                         | *string*                                          | :heavy_minus_sign:                                | N/A                                               |                                                   |
+| `network`                                         | *string*                                          | :heavy_check_mark:                                | N/A                                               |                                                   |

@@ -116,6 +116,32 @@ async function drain(stream: AsyncGenerator<RunEvent, StreamResult, void>) {
     return { events, projection, result: next.value };
 }
 
+test("responses.stream accepts queued receipts without a settlement timestamp", async () => {
+    const frames: SSEFrame[] = [
+        { data: "[DONE]" },
+        {
+            event: "receipt",
+            data: JSON.stringify(receipt({
+                settlementStatus: "queued",
+                settledAt: undefined,
+                txHash: undefined,
+                paymentIntentId: "intent_queued",
+            })),
+        },
+    ];
+
+    await withStreamingServer(frames, async (sdk) => {
+        const result = await drain(sdk.inference.responses.stream({
+            model: "gpt-4.1-mini",
+            input: "hi",
+        }));
+
+        assert.equal(result.result.receipt?.settlementStatus, "queued");
+        assert.equal(result.result.receipt?.settledAt, undefined);
+        assert.equal(result.result.receipt?.paymentIntentId, "intent_queued");
+    });
+});
+
 test("responses.stream preserves official parallel function-call identities and terminal output", async () => {
     const reqId = "resp-test-1";
     const terminalOutput = [
