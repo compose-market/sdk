@@ -429,10 +429,12 @@ async function* streamResponses(
 
     try {
         const requestId = response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id");
-        const result = yield* streamEvents(response.body, {
+        const streamOptions = {
             ...(options?.runId ? { runId: options.runId, rootId: options.runId } : {}),
             signal: requestSignal.signal,
-        });
+            terminationMode: "inference" as const,
+        };
+        const result = yield* streamEvents(response.body, streamOptions);
         emitStreamingEvents(ctx, response, result.receipt ?? null, requestId);
         return result;
     } finally {
