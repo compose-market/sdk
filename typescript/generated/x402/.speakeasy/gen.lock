@@ -2,10 +2,10 @@ lockVersion: 2.0.0
 id: 9d6f6b13-d73a-4382-8705-5d3e666a329e
 management:
   docChecksum: 5b9aea0c0f1a80e3534dd457edfc7078
-  docVersion: 0.8.24
+  docVersion: 0.8.26
   speakeasyVersion: 1.790.2
   generationVersion: 2.918.3
-  releaseVersion: 0.8.24
+  releaseVersion: 0.8.26
   configChecksum: 59a7da80b0429402cecd4a84091c8137
 persistentEdits:
   generation_id: 164f8a02-0145-4f93-aa41-d56347b821d2

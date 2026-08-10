@@ -1,6 +1,6 @@
 {
   "name": "@compose-market/sdk",
-  "version": "0.8.25",
+  "version": "0.8.26",
   "description": "Official Compose.Market SDK: Compose Keys, x402 facilitator, multi-provider model catalog, native streaming inference with typed receipts, unified tool-call events, agent + workflow runtime streams, live session events, and wallet-scoped persistence.",
   "keywords": [
     "compose",
@@ -247,13 +247,13 @@
     "prepublishOnly": "npm run test:build"
   },
   "devDependencies": {
-    "@types/node": "^26.1.2",
+    "@types/node": "^26.2.0",
     "dotenv": "^17.4.2",
-    "tsx": "^4.23.9",
+    "tsx": "^4.23.12",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@compose-market/core": "^0.2.18",
+    "@compose-market/core": "^0.2.19",
     "@solana/kit": "^7.0.0",
     "@x402/core": "^2.21.0",
     "@x402/evm": "^2.21.0",

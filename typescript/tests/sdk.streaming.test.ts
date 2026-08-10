@@ -12,6 +12,7 @@
  */
 
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
@@ -115,6 +116,11 @@ async function drain(stream: AsyncGenerator<RunEvent, StreamResult, void>) {
     }
     return { events, projection, result: next.value };
 }
+
+test("responses.stream selects Core inference termination semantics", async () => {
+    const source = await readFile(new URL("../src/resources/inference.ts", import.meta.url), "utf8");
+    assert.match(source, /terminationMode:\s*"inference"/);
+});
 
 test("responses.stream accepts queued receipts without a settlement timestamp", async () => {
     const frames: SSEFrame[] = [
