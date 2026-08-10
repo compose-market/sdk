@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Manowar
-  version: 0.8.23
+  version: 0.8.26
   summary: Agent, workflow, workspace, connector, and MCP execution contracts.
   description: |
     Canonical contract for Compose manowar loops: agents, workflows, workspace

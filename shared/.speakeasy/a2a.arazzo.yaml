@@ -1,7 +1,7 @@
 arazzo: 1.0.1
 info:
   title: Compose A2A — Agent-to-Agent x402 Payment & Stream
-  version: 0.8.23
+  version: 0.8.26
   summary: |
     Complete recipe for calling any Compose agent from another agent, a shell
     script, or any HTTP client using x402 v2 payments. Covers all three EVM

@@ -2,7 +2,7 @@ arazzo: 1.0.1
 info:
   title: Compose Universal Inference Workflow
   summary: Catalog-driven third-party workflow for every native Compose inference modality.
-  version: 0.8.23
+  version: 0.8.26
 sourceDescriptions:
   - name: inference
     url: ../specs/inference.openapi.yaml
