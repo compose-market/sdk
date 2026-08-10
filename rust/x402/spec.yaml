@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose x402
-  version: 0.8.23
+  version: 0.8.26
   summary: x402 settlement, Compose Keys, sessions, payments, and facilitator contracts.
   description: |
     Canonical contract for Compose x402 settlement, reusable Compose Keys,
@@ -175,7 +175,6 @@ paths:
       operationId: list
       parameters:
       - "$ref": "#/components/parameters/SessionUserAddressHeader"
-      - "$ref": "#/components/parameters/NetworkHeader"
       responses:
         '200':
           description: Keys owned by the wallet.
@@ -1106,6 +1105,7 @@ components:
       - budgetRemaining
       - createdAt
       - expiresAt
+      - network
       properties:
         keyId:
           type: string

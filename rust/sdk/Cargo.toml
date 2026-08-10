@@ -9,14 +9,14 @@ homepage.workspace = true
 repository.workspace = true
 
 [dependencies]
-compose-blockchain = { path = "../blockchain", version = "0.8.23" }
-compose-channels = { path = "../channels", version = "0.8.23" }
-compose-core = { package = "compose-market-core", path = "../core", version = "0.8.23" }
-compose-inference = { path = "../inference", version = "0.8.23" }
-compose-manowar = { path = "../manowar", version = "0.8.23" }
-compose-memory = { path = "../memory", version = "0.8.23" }
-compose-tools = { path = "../tools", version = "0.8.23" }
-compose-x402 = { path = "../x402", version = "0.8.23" }
+compose-blockchain = { path = "../blockchain", version = "0.8.26" }
+compose-channels = { path = "../channels", version = "0.8.26" }
+compose-core = { package = "compose-market-core", path = "../core", version = "0.8.26" }
+compose-inference = { path = "../inference", version = "0.8.26" }
+compose-manowar = { path = "../manowar", version = "0.8.26" }
+compose-memory = { path = "../memory", version = "0.8.26" }
+compose-tools = { path = "../tools", version = "0.8.26" }
+compose-x402 = { path = "../x402", version = "0.8.26" }
 
 [dev-dependencies]
 serde_json = { workspace = true }
