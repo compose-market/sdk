@@ -1,6 +1,6 @@
 {
   "name": "@compose-market/sdk",
-  "version": "0.8.26",
+  "version": "0.8.53",
   "description": "Official Compose.Market SDK: Compose Keys, x402 facilitator, multi-provider model catalog, native streaming inference with typed receipts, unified tool-call events, agent + workflow runtime streams, live session events, and wallet-scoped persistence.",
   "keywords": [
     "compose",
@@ -40,6 +40,11 @@
       "types": "./dist/blockchain/index.d.ts",
       "import": "./dist/blockchain/index.js",
       "default": "./dist/blockchain/index.js"
+    },
+    "./facilitator": {
+      "types": "./dist/facilitator/index.d.ts",
+      "import": "./dist/facilitator/index.js",
+      "default": "./dist/facilitator/index.js"
     },
     "./inference": {
       "types": "./generated/inference/esm/index.d.ts",
@@ -175,21 +180,6 @@
       "types": "./generated/channels/esm/models/operations/index.d.ts",
       "import": "./generated/channels/esm/models/operations/index.js",
       "default": "./generated/channels/esm/models/operations/index.js"
-    },
-    "./tools": {
-      "types": "./dist/tools/index.d.ts",
-      "import": "./dist/tools/index.js",
-      "default": "./dist/tools/index.js"
-    },
-    "./commands": {
-      "types": "./dist/commands/index.d.ts",
-      "import": "./dist/commands/index.js",
-      "default": "./dist/commands/index.js"
-    },
-    "./msm": {
-      "types": "./dist/msm/index.d.ts",
-      "import": "./dist/msm/index.js",
-      "default": "./dist/msm/index.js"
     }
   },
   "main": "./dist/index.js",
@@ -231,6 +221,7 @@
   "scripts": {
     "clean": "rm -rf dist",
     "sync-version": "node scripts/sync-version.mjs",
+    "validate-arazzo": "node scripts/validate-arazzo.mjs",
     "speakeasy:watch": "npm run sync-version && cd ../shared && speakeasy run --watch --target all --output console --skip-versioning",
     "build:generated:x402": "rm -rf generated/x402/esm && npm --prefix generated/x402 install --ignore-scripts && npm --prefix generated/x402 run build",
     "build:generated:inference": "rm -rf generated/inference/esm && npm --prefix generated/inference install --ignore-scripts && npm --prefix generated/inference run build",
@@ -238,8 +229,8 @@
     "build:generated:manowar": "rm -rf generated/manowar/esm && npm --prefix generated/manowar install --ignore-scripts && npm --prefix generated/manowar run build",
     "build:generated:channels": "rm -rf generated/channels/esm && npm --prefix generated/channels install --ignore-scripts && npm --prefix generated/channels run build",
     "build:generated": "npm run build:generated:x402 && npm run build:generated:inference && npm run build:generated:memory && npm run build:generated:manowar && npm run build:generated:channels",
-    "build": "npm run sync-version && npm run clean && tsc -p tsconfig.json && npm run build:generated",
-    "test": "npm run sync-version && node --import tsx --test tests/sdk.unit.test.ts tests/sdk.streaming.test.ts tests/sdk.contract.test.ts tests/sdk.session-events.test.ts tests/sdk.domain-events.test.ts tests/sdk.events.test.ts tests/sdk.runtime-streams.test.ts tests/sdk.blockchain.test.ts",
+    "build": "npm run sync-version && npm run validate-arazzo && npm run clean && tsc -p tsconfig.json && npm run build:generated",
+    "test": "npm run sync-version && npm run validate-arazzo && node --import tsx --test tests/sdk.unit.test.ts tests/sdk.streaming.test.ts tests/sdk.contract.test.ts tests/sdk.session-events.test.ts tests/sdk.domain-events.test.ts tests/sdk.events.test.ts tests/sdk.runtime-streams.test.ts tests/sdk.blockchain.test.ts tests/sdk.facilitator-server.test.ts",
     "test:build": "npm run build && npm test",
     "obs:eval": "tsx tests/e2e/eval-recall.ts",
     "obs:retention": "tsx tests/e2e/memory-d-validation.ts",
@@ -247,18 +238,18 @@
     "prepublishOnly": "npm run test:build"
   },
   "devDependencies": {
-    "@types/node": "^26.2.0",
-    "dotenv": "^17.4.2",
-    "tsx": "^4.23.12",
+    "@types/node": "^26.6.10",
+    "dotenv": "^18.0.10",
+    "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   },
   "dependencies": {
-    "@compose-market/core": "^0.2.19",
-    "@solana/kit": "^7.0.0",
-    "@x402/core": "^2.21.0",
-    "@x402/evm": "^2.21.0",
-    "viem": "^2.55.11",
-    "zod": "^4.4.3"
+    "@compose-market/core": "^0.2.31",
+    "@solana/kit": "^8.6.0",
+    "@x402/core": "^2.32.0",
+    "@x402/evm": "^2.32.0",
+    "viem": "^2.58.6",
+    "zod": "^4.6.7"
   },
   "publishConfig": {
     "access": "public"
