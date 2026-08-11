@@ -68,7 +68,6 @@ export async function fetchChains(
     const fetchFn = options?.fetch ?? globalThis.fetch.bind(globalThis);
 
     const response = await fetchFn(`${baseUrl}/api/x402/facilitator/chains`, {
-        headers: { "Content-Type": "application/json" },
         signal: options?.signal,
     });
 
