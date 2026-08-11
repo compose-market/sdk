@@ -79,3 +79,34 @@ export async function fetchChains(
 
     return (await response.json()) as FacilitatorChainsResponse;
 }
+
+// =============================================================================
+// Testnet Classification Helpers
+// =============================================================================
+
+export const TESTNET_NETWORKS: readonly NetworkId[] = [
+    "eip155:84532", // Base Sepolia
+    "eip155:421614", // Arbitrum Sepolia
+    "eip155:43113", // Avalanche Fuji
+    "eip155:1328", // Sei Testnet
+    "eip155:42431", // Tempo Moderato
+    "eip155:5042002", // Arc Testnet
+    "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1", // Solana Devnet
+    "near:testnet", // Near Testnet
+] as const;
+
+/**
+ * Checks whether a network ID or FacilitatorChain represents a testnet.
+ */
+export function isTestnet(networkOrChain: NetworkId | FacilitatorChain | string): boolean {
+    if (typeof networkOrChain === "object" && networkOrChain !== null) {
+        if ("isTestnet" in networkOrChain && typeof networkOrChain.isTestnet === "boolean") {
+            return networkOrChain.isTestnet;
+        }
+        if ("network" in networkOrChain && typeof networkOrChain.network === "string") {
+            return isTestnet(networkOrChain.network);
+        }
+    }
+    const network = typeof networkOrChain === "string" ? networkOrChain : "";
+    return TESTNET_NETWORKS.includes(network as NetworkId);
+}
