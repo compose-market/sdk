@@ -14,7 +14,8 @@
 
 export type EvmNetworkId = `eip155:${number}`;
 export type SolanaNetworkId = `solana:${string}`;
-export type NetworkId = EvmNetworkId | SolanaNetworkId;
+export type NearNetworkId = `near:${string}`;
+export type NetworkId = EvmNetworkId | SolanaNetworkId | NearNetworkId;
 
 // =============================================================================
 // Facilitator Chains Response Types
@@ -25,8 +26,8 @@ export interface FacilitatorChain {
     name: string;
     /** The CAIP-2 network identifier. */
     network: NetworkId;
-    /** The namespace of the network, either "eip155" or "solana". */
-    namespace: "eip155" | "solana";
+    /** The namespace of the network, either "eip155", "solana" or "near". */
+    namespace: "eip155" | "solana" | "near";
     /** The short name of the network. */
     shortName?: string;
     /** Indicates whether the network is a testnet. */
@@ -39,13 +40,12 @@ export interface FacilitatorChain {
     rpcUrl: string;
     assetAddress: string;
     schemes: readonly ("exact" | "upto" | "batch-settlement")[];
-    asset: "USDC";
+    asset: "USDC" | "USDT" | "OUSD";
     decimals: 6;
 }
 
 export interface FacilitatorChainsResponse {
     chains: FacilitatorChain[];
-    defaultNetwork: NetworkId;
 }
 
 // =============================================================================
