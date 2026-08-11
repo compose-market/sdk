@@ -38,10 +38,18 @@ export interface ManowarSolanaDeployment {
     readonly marketProgramId: string;
 }
 
+export interface ManowarNearDeployment {
+    readonly factoryAddress: string;
+    readonly reputationAddress?: string;
+    readonly validationAddress?: string;
+    readonly workflowAddress?: string;
+}
+
 export interface ManowarDeploymentConfig {
     readonly network: NetworkId;
     readonly evm?: ManowarEvmDeployment;
     readonly solana?: ManowarSolanaDeployment;
+    readonly near?: ManowarNearDeployment;
 }
 
 export interface CreateManowarBlockchainClientInput {
