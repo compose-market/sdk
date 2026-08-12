@@ -47,3 +47,22 @@ export function walletHeaders(
         network: network ?? wallet.network ?? undefined,
     };
 }
+
+export function mergeSignals(
+    a: AbortSignal | undefined,
+    b: AbortSignal,
+): { signal: AbortSignal; cleanup: () => void } {
+    if (!a) return { signal: b, cleanup: () => { } };
+    const controller = new AbortController();
+    const forward = () => controller.abort();
+    if (a.aborted || b.aborted) controller.abort();
+    a.addEventListener("abort", forward, { once: true });
+    b.addEventListener("abort", forward, { once: true });
+    return {
+        signal: controller.signal,
+        cleanup: () => {
+            a.removeEventListener("abort", forward);
+            b.removeEventListener("abort", forward);
+        },
+    };
+}
