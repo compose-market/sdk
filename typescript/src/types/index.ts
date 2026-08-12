@@ -1,18 +1,34 @@
 /**
  * Canonical Compose Market API types.
  *
- * These types are the public wire contract between the Compose backend
- * (`api.compose.market`) and the SDK. They mirror the OpenAPI sources under
- * `packages/sdk/specs`; if a mismatch is ever observed, the server contract is
- * authoritative and this file is the one that needs updating.
+ * The wire contract lives in `@compose-market/core/types` so the web app and
+ * the SDK share one definition. This file re-exports it and layers the
+ * SDK-local `NetworkId` refinement plus the product surfaces that only the
+ * SDK exposes.
  */
 
 import type {
     AgentApprovalRequest,
     AgentStreamRequest,
-    SessionInvalidReason,
+    ProposalRecord,
     ToolDefinition,
     WorkflowStreamRequest,
+} from "@compose-market/core/types";
+import type {
+    Alert as CoreAlert,
+    ErrorCode as CoreErrorCode,
+    ErrorEnvelope as CoreErrorEnvelope,
+    PaymentMode as CorePaymentMode,
+    PaymentPayload as CorePaymentPayload,
+    PaymentRequired as CorePaymentRequired,
+    PaymentRequiredResource as CorePaymentRequiredResource,
+    PaymentRequirements as CorePaymentRequirements,
+    SessionActiveEvent as CoreSessionActiveEvent,
+    SessionExpiredEvent as CoreSessionExpiredEvent,
+    SessionLeaseEvent as CoreSessionLeaseEvent,
+    X402PaymentRequest as CoreX402PaymentRequest,
+    X402PaymentSignature as CoreX402PaymentSignature,
+    X402PaymentSigner as CoreX402PaymentSigner,
 } from "@compose-market/core/types";
 import type { NetworkId } from "../chains/index.js";
 
@@ -64,98 +80,21 @@ export type {
 } from "@compose-market/core/types";
 export type { AgentStreamControls } from "@compose-market/core/msm";
 
-// =============================================================================
-// Error envelope
-// =============================================================================
-
-export type ErrorCode =
-    | "validation_error"
-    | "authentication_required"
-    | "authentication_failed"
-    | "forbidden"
-    | "not_found"
-    | "conflict"
-    | "rate_limited"
-    | "payment_required"
-    | "insufficient_balance"
-    | "insufficient_allowance"
-    | "budget_exhausted"
-    | "key_revoked"
-    | "key_expired"
-    | "key_not_found"
-    | "chain_not_supported"
-    | "model_not_found"
-    | "model_ambiguous"
-    | "provider_unavailable"
-    | "upstream_timeout"
-    | "upstream_error"
-    | "internal_error"
-    | "idempotency_conflict"
-    | "idempotency_in_flight"
-    | "settlement_failed"
-    | "session_invalid"
-    | "network_error"
-    | "timeout";
-
-export interface ErrorEnvelope {
-    error: {
-        code: ErrorCode;
-        message: string;
-        details?: Record<string, unknown>;
-    };
-}
+// Shared with core, re-exported verbatim.
+export type ErrorCode = CoreErrorCode;
+export type ErrorEnvelope = CoreErrorEnvelope;
+export type PaymentRequirements = CorePaymentRequirements;
+export type PaymentRequired = CorePaymentRequired;
+export type PaymentRequiredResource = CorePaymentRequiredResource;
+export type PaymentPayload = CorePaymentPayload;
+export type X402PaymentSignature = CoreX402PaymentSignature;
+export type X402PaymentRequest = Omit<CoreX402PaymentRequest, "network"> & { network?: NetworkId | null };
+export type X402PaymentSigner = CoreX402PaymentSigner;
+export type PaymentMode = CorePaymentMode;
 
 // =============================================================================
-// x402 PaymentRequired / PaymentPayload
+// x402 facilitator (SDK-local product surface)
 // =============================================================================
-
-export interface PaymentRequirements {
-    scheme: string;
-    network: string;
-    amount: string;
-    asset: string;
-    payTo: string;
-    maxTimeoutSeconds: number;
-    extra?: Record<string, unknown> | null;
-}
-
-export interface PaymentRequired {
-    x402Version: 2;
-    error?: string;
-    resource: {
-        url: string;
-        description?: string;
-        mimeType?: string;
-    };
-    accepts: PaymentRequirements[];
-    extensions?: Record<string, unknown> | null;
-}
-
-export interface PaymentPayload {
-    x402Version: 2;
-    accepted: PaymentRequirements;
-    payload: unknown;
-    resource?: PaymentRequired["resource"];
-    extensions?: Record<string, unknown> | null;
-}
-
-export type X402PaymentSignature = string | PaymentPayload;
-
-export interface X402PaymentRequest {
-    paymentRequired: PaymentRequired;
-    paymentRequiredHeader: string | null;
-    method: string;
-    path: string;
-    url: string;
-    body?: unknown;
-    userAddress?: string | null;
-    network?: NetworkId | null;
-    maxAmountWei?: string;
-}
-
-export type X402PaymentSigner = (request: X402PaymentRequest) => X402PaymentSignature | Promise<X402PaymentSignature>;
-
-export type PaymentMode = "auto" | "key" | "x402";
 
 export interface SettleResponse {
     success: boolean;
@@ -165,6 +104,7 @@ export interface SettleResponse {
     transaction?: string;
     network?: string;
     amount?: string;
+    extra?: Record<string, unknown>;
 }
 
 export interface VerifyResponse {
@@ -463,67 +403,13 @@ export interface ActiveSessionMetadata {
     };
 }
 
-// =============================================================================
-// Session-budget headers & live events
-// =============================================================================
-
-/**
- * SSE-frame payload for `/api/session/events`. The server emits two named
- * events: `session-active` (live ledger heartbeat while the session is
- * healthy) and `session-expired` (terminal notification when the session has
- * been revoked, expired, or run out of budget).
- */
-export interface SessionActiveEvent {
-    type: "session-active";
-    userAddress: string;
-    network: NetworkId;
-    expiresAt?: number;
-    budgetLimit?: string;
-    budgetUsed?: string;
-    budgetLocked?: string;
-    budgetRemaining?: string;
-    timestamp?: number;
-}
-
-export interface SessionExpiredEvent {
-    type: "session-expired";
-    userAddress: string;
-    network: NetworkId;
-    reason?: SessionInvalidReason;
-    message?: string;
-    action?: string;
-    expiresAt?: number;
-    timestamp?: number;
-}
-
-export interface SessionLeaseEvent {
-    type: "session-lease";
-    userAddress: string;
-    network: NetworkId;
-    reason?: "lease-expired" | (string & { readonly __brand?: "SessionLeaseReason" });
-    message?: string;
-    leaseMs?: number;
-    retryAfterMs?: number;
-    timestamp?: number;
-}
-
+// Shared with core, refined so `network` carries the SDK's `NetworkId` union
+// instead of the raw wire string.
+export type SessionActiveEvent = Omit<CoreSessionActiveEvent, "network"> & { network: NetworkId };
+export type SessionExpiredEvent = Omit<CoreSessionExpiredEvent, "network"> & { network: NetworkId };
+export type SessionLeaseEvent = Omit<CoreSessionLeaseEvent, "network"> & { network: NetworkId };
 export type SessionEvent = SessionActiveEvent | SessionExpiredEvent | SessionLeaseEvent;
-
-export interface Alert {
-    type: "compose.alert";
-    code: string;
-    severity: "info" | "warning" | "error";
-    source: string;
-    scope: "session" | "agent" | "model" | "workflow" | "api" | (string & { readonly __brand?: "AlertScope" });
-    title?: string;
-    message: string;
-    userAddress?: string | null;
-    network?: NetworkId | null;
-    timestamp?: number;
-    metadata?: Record<string, unknown>;
-    leaseMs?: number;
-    retryAfterMs?: number;
-}
+export type Alert = Omit<CoreAlert, "network"> & { network?: NetworkId | null };
 
 // =============================================================================
 // Models
