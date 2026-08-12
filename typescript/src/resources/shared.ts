@@ -66,3 +66,17 @@ export function mergeSignals(
         },
     };
 }
+
+export function emitHeaders(
+    ctx: EventedContext,
+    response: Response,
+    requestId: string | null,
+    wallet: { address: string | null; network: NetworkId | null },
+): Receipt | null {
+    const receipt = extractReceiptFromResponse(response);
+    const { budget, sessionInvalidReason } = extractSessionBudgetFromResponse(response);
+    if (receipt) ctx.events.emit("receipt", { userAddress: wallet.address, network: wallet.network, receipt, requestId, source: "response-header" });
+    if (budget) ctx.events.emit("budget", { userAddress: wallet.address, network: wallet.network, snapshot: budget, requestId });
+    if (sessionInvalidReason) ctx.events.emit("sessionInvalid", { userAddress: wallet.address, network: wallet.network, reason: sessionInvalidReason, requestId });
+    return receipt;
+}
