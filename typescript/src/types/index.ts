@@ -131,7 +131,7 @@ export type { FacilitatorChain, FacilitatorChainsResponse } from "../chains/inde
 // x402 payment intents / metering
 // =============================================================================
 
-export type PaymentIntentStatus = "authorized" | "settling" | "settled" | "aborted" | "failed";
+export type PaymentIntentStatus = "authorized" | "queued" | "submitted" | "confirmed" | "aborted" | "failed";
 
 export interface MeterLineItem {
     key: string;
@@ -190,6 +190,7 @@ export interface PaymentSettleInput {
 
 export interface PaymentSettleResponse {
     paymentIntentId: string;
+    network: NetworkId;
     maxAmountWei: string;
     finalAmountWei: string;
     status: PaymentIntentStatus;
