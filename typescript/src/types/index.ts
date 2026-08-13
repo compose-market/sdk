@@ -413,6 +413,15 @@ export type SessionEvent = SessionActiveEvent | SessionExpiredEvent | SessionLea
 export type Alert = Omit<CoreAlert, "network"> & { network?: NetworkId | null };
 
 // =============================================================================
+// Session-budget headers & live events
+// =============================================================================
+// The event payloads (`SessionActiveEvent`, `SessionExpiredEvent`,
+// `SessionLeaseEvent`, `SessionEvent`, `Alert`) are re-exported near the top
+// of this file with the SDK's `NetworkId` refinement; the server emits them
+// on `/api/session/events` as the `session-active`, `session-expired`, and
+// `session-lease` named events.
+
+// =============================================================================
 // Models
 // =============================================================================
 
@@ -504,6 +513,15 @@ export interface Model {
     createdAt?: string | number;
     available?: boolean;
     availableFrom?: ModelProvider[];
+    providerRoutes?: Array<{
+        provider: ModelProvider;
+        upstreamModelId: string;
+        pricing?: unknown;
+        sourceMetadata?: unknown;
+        params?: unknown;
+        name?: string | null;
+        description?: string | null;
+    }>;
     hfInferenceProvider?: string;
     hfProviderId?: string;
 }
