@@ -570,7 +570,8 @@ export interface OperationModelsResponse {
 }
 
 export interface ModelParamDefinition {
-    type: "string" | "integer" | "number" | "boolean" | "array" | "object";
+    type: "string" | "integer" | "number" | "boolean" | "array" | "object"
+    | Array<"string" | "integer" | "number" | "boolean" | "array" | "object">;
     required: boolean;
     default?: string | number | boolean;
     options?: Array<string | number>;
