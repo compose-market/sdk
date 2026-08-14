@@ -1021,22 +1021,49 @@ export interface AccountExecuteResponse {
     logId?: string;
 }
 
+export type AccountAuthMode = "oauth" | "api_key" | "no_auth";
+
+export interface AccountToolkitCounts {
+    oauth: number;
+    apiKey: number;
+    noAuth: number;
+}
+
 export interface AccountToolkitsInput {
+    q?: string;
     search?: string;
     limit?: number;
+    offset?: number;
+    authMode?: AccountAuthMode;
+    category?: string;
 }
 
 export interface AccountToolkit {
+    bindingId?: string;
+    origin?: "account" | string;
     slug: string;
     name: string;
-    logo: string;
-    description: string;
-    categories: string[];
-    authSchemes: string[];
-    composioManagedSchemes: string[];
+    logo?: string;
+    appUrl?: string | null;
+    description?: string;
+    categories?: string[];
+    authSchemes?: string[];
+    composioManagedAuthSchemes?: string[];
+    composioManagedSchemes?: string[];
+    authMode?: AccountAuthMode;
+    noAuth?: boolean;
+    toolkitType?: "api" | "mcp" | string;
+    toolsCount?: number;
+    triggersCount?: number;
+    status?: "live" | "credential_gated" | string;
 }
 
 export interface AccountToolkitsResponse {
+    configured?: boolean;
+    total?: number;
+    offset?: number;
+    limit?: number;
+    counts?: AccountToolkitCounts;
     toolkits: AccountToolkit[];
 }
 
