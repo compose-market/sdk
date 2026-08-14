@@ -971,12 +971,28 @@ export interface AccountListResponse {
 
 export interface AccountStatusInput {
     userAddress?: string;
-    agentWallet: string;
     toolkit: string;
     connectedAccountId: string;
 }
 
 export type AccountStatusResponse = AccountConnection;
+
+export interface AccountGrant {
+    userAddress: string;
+    toolkit: string;
+    granted: boolean;
+    grantedAt: number;
+}
+
+export interface AccountGrantInput {
+    userAddress?: string;
+    toolkit: string;
+}
+
+export interface AccountWriteResponse {
+    success: boolean;
+    grant?: AccountGrant;
+}
 
 export interface AccountDisconnectInput {
     userAddress?: string;
