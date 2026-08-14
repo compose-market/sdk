@@ -934,33 +934,35 @@ export interface PermissionWriteResponse {
 
 export interface AccountConnectInput {
     userAddress?: string;
-    agentWallet: string;
     toolkit: string;
+    callbackUrl?: string;
 }
 
 export interface AccountConnectResponse {
     redirectUrl: string;
-    userAddress: string;
-    agentWallet: string;
-    toolkit: string;
     connectedAccountId: string;
+    status?: "INITIATED" | "ACTIVE" | string;
+    userAddress?: string;
+    toolkit?: string;
     authMode?: string;
 }
 
 export interface AccountListInput {
     userAddress?: string;
-    agentWallet: string;
     toolkit?: string;
 }
 
 export interface AccountConnection {
     slug: string;
-    name: string;
+    name?: string;
     connected: boolean;
+    granted?: boolean;
     connectedAccountId: string;
-    accountId: string;
+    accountId?: string;
     status?: string;
-    source: "composio" | string;
+    createdAt?: string;
+    disabled?: boolean;
+    source?: "composio" | string;
 }
 
 export interface AccountListResponse {
