@@ -996,7 +996,6 @@ export interface AccountWriteResponse {
 
 export interface AccountDisconnectInput {
     userAddress?: string;
-    agentWallet: string;
     toolkit: string;
     connectedAccountId: string;
 }
@@ -1007,9 +1006,8 @@ export interface AccountDisconnectResponse {
 
 export interface AccountExecuteInput {
     userAddress?: string;
-    agentWallet: string;
     toolkit: string;
-    connectedAccountId: string;
+    connectedAccountId?: string;
     action: string;
     params?: Record<string, unknown>;
     text?: string;
@@ -1017,8 +1015,10 @@ export interface AccountExecuteInput {
 
 export interface AccountExecuteResponse {
     success: boolean;
+    data?: unknown;
     result?: unknown;
     error?: string;
+    logId?: string;
 }
 
 export interface AccountToolkitsInput {
