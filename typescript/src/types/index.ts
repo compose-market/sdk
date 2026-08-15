@@ -1067,6 +1067,40 @@ export interface AccountToolkitsResponse {
     toolkits: AccountToolkit[];
 }
 
+export interface ConnectorSearchHit {
+    bindingId: string;
+    registryId: string;
+    slug: string;
+    origin: "account" | "mcp" | "onchain" | string;
+    name: string;
+    description: string;
+    category: string | null;
+    tags: string[];
+    status: string;
+    playable: boolean;
+    requiresCredentials: boolean;
+    authMode?: AccountAuthMode;
+    noAuth?: boolean;
+    toolCount: number;
+    score?: number;
+    logo?: string | null;
+    appUrl?: string | null;
+    iconUrl?: string | null;
+    websiteUrl?: string | null;
+    namespace?: string | null;
+    statefulness?: string | null;
+    cardVersion?: string | number | null;
+    inspectedAt?: string | null;
+    toolsCount?: number;
+    triggersCount?: number;
+    toolkitType?: string;
+    tools?: Array<{
+        name: string;
+        description?: string;
+        inputSchema?: Record<string, unknown>;
+    }>;
+}
+
 export interface AccountToolkitActionsInput {
     limit?: number;
 }
