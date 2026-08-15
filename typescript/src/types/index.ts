@@ -1121,6 +1121,32 @@ export interface AccountToolkitActionsResponse {
     actions: AccountToolkitAction[];
 }
 
+export interface GatedListInput {
+    userAddress?: string;
+}
+
+export interface GatedConnection {
+    slug: string;
+    status: string;
+    varNames: string[];
+    connectedAt?: number;
+    updatedAt?: number;
+    lastUsedAt?: number;
+    lastError?: string;
+}
+
+export interface GatedGrant {
+    userAddress: string;
+    slug: string;
+    granted: boolean;
+    grantedAt?: number;
+}
+
+export interface GatedListResponse {
+    connections: GatedConnection[];
+    grants: GatedGrant[];
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
