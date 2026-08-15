@@ -1110,10 +1110,10 @@ export interface AccountToolkitAction {
     name: string;
     description: string;
     toolkitSlug: string;
-    toolkitName: string;
-    noAuth: boolean;
-    scopes: string[];
-    inputParameters: Record<string, unknown>;
+    toolkitName?: string;
+    noAuth?: boolean;
+    scopes?: string[];
+    inputParameters?: Record<string, unknown>;
 }
 
 export interface AccountToolkitActionsResponse {
