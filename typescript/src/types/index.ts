@@ -1161,6 +1161,21 @@ export interface GatedConnectResponse {
     missing?: GatedMissingVar[];
 }
 
+export interface GatedGrantInput {
+    userAddress?: string;
+    slug: string;
+}
+
+export interface GatedWriteResponse {
+    success: boolean;
+    grant?: GatedGrant;
+}
+
+export interface GatedDisconnectInput {
+    userAddress?: string;
+    slug: string;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
