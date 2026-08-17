@@ -1176,6 +1176,40 @@ export interface GatedDisconnectInput {
     slug: string;
 }
 
+export interface GatedMissingVar {
+    varName: string;
+    description?: string;
+    obtainUrl?: string;
+}
+
+export interface ConnectorGatedStatus {
+    slug: string;
+    name: string;
+    connected: boolean;
+    allowed: boolean;
+    status: string;
+    missingVars: GatedMissingVar[];
+    actions?: string[];
+}
+
+export interface ConnectorAccountStatus {
+    slug: string;
+    connected: boolean;
+    granted: boolean;
+    connectedAccountId: string;
+    status: string;
+}
+
+export interface ConnectorsStatusInput {
+    userAddress?: string;
+}
+
+export interface ConnectorsStatusResponse {
+    userAddress: string;
+    accounts: ConnectorAccountStatus[];
+    connectors: ConnectorGatedStatus[];
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
