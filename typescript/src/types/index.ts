@@ -1147,6 +1147,20 @@ export interface GatedListResponse {
     grants: GatedGrant[];
 }
 
+export interface GatedConnectInput {
+    userAddress?: string;
+    slug: string;
+    vars: Record<string, string>;
+}
+
+export interface GatedConnectResponse {
+    success: boolean;
+    connected?: boolean;
+    allowed?: boolean;
+    connection: GatedConnection;
+    missing?: GatedMissingVar[];
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
