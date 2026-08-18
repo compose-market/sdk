@@ -1299,6 +1299,33 @@ export interface McpServerCard extends McpServerSummary {
     transportCandidates?: Array<Record<string, unknown>>;
 }
 
+export interface McpListInput {
+    q?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+    category?: string;
+    status?: string;
+}
+
+export interface McpListResponse {
+    total: number;
+    offset: number;
+    limit: number;
+    servers: McpServerSummary[];
+}
+
+export interface McpSearchInput {
+    q: string;
+    limit?: number;
+}
+
+export interface McpSearchResponse {
+    query: string;
+    total: number;
+    servers: McpServerSummary[];
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
