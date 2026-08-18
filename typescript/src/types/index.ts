@@ -1258,6 +1258,47 @@ export interface McpCredentialSpec {
     formatHint?: string;
 }
 
+export interface McpTool {
+    name: string;
+    description?: string;
+    inputSchema?: Record<string, unknown>;
+}
+
+export interface McpServerSummary {
+    bindingId?: string;
+    registryId?: string;
+    slug: string;
+    origin?: string;
+    name: string;
+    namespace?: string | null;
+    description?: string | null;
+    category?: string | null;
+    tags?: string[];
+    status?: string;
+    statefulness?: string | null;
+    cardVersion?: number | null;
+    inspectedAt?: string | number | null;
+    transport?: string;
+    available?: boolean;
+    playable?: boolean;
+    requiresCredentials?: boolean;
+    toolCount?: number;
+    score?: number;
+    websiteUrl?: string;
+    repositoryUrl?: string;
+    iconUrl?: string;
+}
+
+export interface McpServerCard extends McpServerSummary {
+    tools?: McpTool[];
+    credentials?: McpCredentialSpec[];
+    packages?: Array<Record<string, unknown>>;
+    remotes?: Array<Record<string, unknown>>;
+    envVars?: string[];
+    missingEnv?: string[];
+    transportCandidates?: Array<Record<string, unknown>>;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
