@@ -1249,6 +1249,15 @@ export interface ConnectorsCatalogResponse {
     };
 }
 
+export interface McpCredentialSpec {
+    varName: string;
+    required?: boolean;
+    secret?: boolean;
+    description?: string;
+    obtainUrl?: string;
+    formatHint?: string;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
