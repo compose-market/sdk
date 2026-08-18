@@ -1210,6 +1210,45 @@ export interface ConnectorsStatusResponse {
     connectors: ConnectorGatedStatus[];
 }
 
+export interface ConnectorsCatalogInput {
+    q?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+    origin?: string | Array<"account" | "mcp" | "onchain" | string>;
+    authMode?: AccountAuthMode;
+    category?: string;
+}
+
+export interface ConnectorsCatalogResponse {
+    service: string;
+    ok: boolean;
+    timestamp: string;
+    query?: string;
+    total?: number;
+    results?: ConnectorSearchHit[];
+    meta?: Record<string, unknown>;
+    mcps: {
+        total: number;
+        offset: number;
+        limit: number;
+        servers: McpServerSummary[];
+    };
+    accounts: {
+        total?: number;
+        offset?: number;
+        limit?: number;
+        counts?: AccountToolkitCounts;
+        toolkits: AccountToolkit[];
+        configured?: boolean;
+    };
+    onchain: {
+        connectors: OnchainConnector[];
+        totalTools?: number;
+        status?: OnchainStatus;
+    };
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
