@@ -1369,6 +1369,27 @@ export interface McpInspectInput {
 
 export type McpInspectResponse = Record<string, unknown>;
 
+export interface OnchainTool {
+    name: string;
+    description?: string;
+    parameters?: Record<string, unknown>;
+    inputSchema?: Record<string, unknown>;
+}
+
+export interface OnchainConnector {
+    id: string;
+    name: string;
+    description?: string;
+    category?: string;
+    chains?: string[];
+    toolCount?: number;
+    tools: OnchainTool[];
+    requiresApiKey?: boolean;
+    apiKeyEnvVar?: string;
+    apiKeyConfigured?: boolean;
+    ready?: boolean;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
