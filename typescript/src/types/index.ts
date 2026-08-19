@@ -1390,6 +1390,44 @@ export interface OnchainConnector {
     ready?: boolean;
 }
 
+export interface OnchainStatus {
+    totalConnectors?: number;
+    readyConnectors?: number;
+    totalTools?: number;
+    chains?: Record<string, unknown>;
+}
+
+export interface OnchainListInput {
+    q?: string;
+    search?: string;
+}
+
+export interface OnchainListResponse {
+    connectors: OnchainConnector[];
+    totalTools?: number;
+    status?: OnchainStatus;
+}
+
+export type OnchainActionResponse = OnchainTool & Record<string, unknown>;
+
+export interface OnchainExecuteInput {
+    args?: Record<string, unknown>;
+    identity?: Record<string, string | undefined>;
+    deadlineMs?: number;
+}
+
+export interface OnchainExecuteResponse {
+    ok?: boolean;
+    success?: boolean;
+    connector?: string;
+    tool?: string;
+    result?: unknown;
+    txHash?: string;
+    gasUsed?: string;
+    error?: unknown;
+    message?: string;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
