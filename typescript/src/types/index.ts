@@ -1326,6 +1326,49 @@ export interface McpSearchResponse {
     servers: McpServerSummary[];
 }
 
+export interface McpCategoriesResponse {
+    categories: Array<{ id?: string; category?: string; name?: string; count: number }>;
+}
+
+export interface McpTagsResponse {
+    tags: Array<{ tag: string; count: number }>;
+}
+
+export type McpMetaResponse = Record<string, unknown>;
+
+export interface McpActionsResponse {
+    serverId: string;
+    sessionId?: string;
+    cached?: boolean;
+    toolCount?: number;
+    tools: McpTool[];
+}
+
+export type McpSpawnResponse = Record<string, unknown>;
+
+export interface McpExecuteInput {
+    args?: Record<string, unknown>;
+    identity?: Record<string, string | undefined>;
+    deadlineMs?: number;
+}
+
+export interface McpExecuteResponse {
+    ok?: boolean;
+    success?: boolean;
+    result?: unknown;
+    transportUsed?: string;
+    latencyMs?: number;
+    error?: unknown;
+    message?: string;
+}
+
+export interface McpInspectInput {
+    candidates: Array<Record<string, unknown>>;
+    deadlineMs?: number;
+}
+
+export type McpInspectResponse = Record<string, unknown>;
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
