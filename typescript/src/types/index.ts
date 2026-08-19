@@ -1428,6 +1428,48 @@ export interface OnchainExecuteResponse {
     message?: string;
 }
 
+export interface AgentConnectorDecisionInput {
+    agentWallet: string;
+    runId: string;
+    requestId: string;
+    decision: "connected" | "discarded";
+    userAddress?: string;
+    vars?: Record<string, string>;
+    credentials?: Record<string, string>;
+    credential?: string;
+    apiKey?: string;
+}
+
+export interface AgentConnectorDecisionResponse {
+    success?: boolean;
+    walletAddress?: string;
+    runId?: string;
+    requestId: string;
+    bindingId?: string;
+    slug?: string;
+    state: "connected" | "discarded" | AgentConnectorRequestState;
+}
+
+export type AgentConnectorRequestState = "requested" | "escalated" | "connected" | "discarded";
+
+export interface AgentConnectorRequestRecord {
+    requestId: string;
+    rootRunId: string;
+    runId: string;
+    requestedBy: string;
+    userAddress: string;
+    agentWallet: string;
+    bindingId: string;
+    slug: string;
+    actions: string[];
+    reason: string;
+    state: AgentConnectorRequestState;
+    requestedAt: number;
+    escalatedBy?: string;
+    escalatedAt?: number;
+    decidedAt?: number;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
