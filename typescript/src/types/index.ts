@@ -1631,6 +1631,38 @@ export interface NotificationsListResponse {
     channels: NotificationChannelState[];
 }
 
+export interface NotificationsLinkInput {
+    userAddress?: string;
+}
+
+export interface NotificationsLinkResponse {
+    code: string;
+    channel: ChannelName;
+    userAddress: string;
+    createdAt: number;
+    expiresAt: number;
+    url: string | null;
+    action?: {
+        type: "redirect" | "websocket" | "oauth";
+        label: string;
+        url: string | null;
+        socket?: string;
+    };
+}
+
+export interface NotificationsSaveInput {
+    userAddress?: string;
+    service: NotifyServiceName;
+    enabled?: boolean;
+    channels?: ChannelName[];
+    frequencyHours?: NotifyFrequency;
+    filters?: NotifyFilters;
+}
+
+export interface NotificationsSaveResponse {
+    subscription: NotifySubscription;
+}
+
 // =============================================================================
 // Public directory
 // =============================================================================
