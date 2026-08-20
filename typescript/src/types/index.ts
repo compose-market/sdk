@@ -1470,6 +1470,31 @@ export interface AgentConnectorRequestRecord {
     decidedAt?: number;
 }
 
+/**
+ * Durable run state for reattach/resume: the thread's current plan state
+ * machine (plan + connector requests) when present, otherwise the Temporal
+ * projection (whose fields vary by workflow — hence the index signature).
+ */
+export interface AgentRunStateResponse {
+    runId: string;
+    threadId: string;
+    agentWallet: string;
+    status: string;
+    startedAt?: number;
+    updatedAt?: number;
+    plan?: ProposalRecord;
+    connectorRequests?: AgentConnectorRequestRecord[];
+    [key: string]: unknown;
+}
+
+export interface AgentWatchParams {
+    agentWallet: string;
+    runId: string;
+    threadId: string;
+    timeoutMs?: number;
+    afterSeq?: number;
+}
+
 export type ChannelName = "telegram" | "slack" | "discord" | "whatsapp";
 
 export interface ChannelRoute {
