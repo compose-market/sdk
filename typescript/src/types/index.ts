@@ -1577,6 +1577,61 @@ export interface ChannelDisconnectResponse {
 }
 
 // =============================================================================
+// Notifications (ChainGPT services on the channels service)
+// =============================================================================
+
+export type NotifyServiceName = "alerts" | "news" | "assistant" | "compliance";
+export type NotifyKind = "poller" | "bridge";
+export type NotifyFrequency = 6 | 12 | 24;
+
+export interface NotifyFilters {
+    chains?: string[];
+    sentiment?: string[];
+    tags?: string[];
+    categories?: number[];
+    tokens?: number[];
+    search?: string;
+}
+
+export interface NotifyServiceInfo {
+    service: NotifyServiceName;
+    kind: NotifyKind;
+    label: string;
+    description: string;
+    command?: string;
+    poller: boolean;
+}
+
+export interface NotifySubscription {
+    userAddress: string;
+    service: NotifyServiceName;
+    kind: NotifyKind;
+    enabled: boolean;
+    channels: ChannelName[];
+    frequencyHours?: NotifyFrequency;
+    filters?: NotifyFilters;
+    lastPolledAt?: number;
+    createdAt: number;
+    updatedAt: number;
+}
+
+export interface NotificationChannelState {
+    channel: ChannelName;
+    connected: boolean;
+    routes: ChannelRoute[];
+}
+
+export interface NotificationsListInput {
+    userAddress?: string;
+}
+
+export interface NotificationsListResponse {
+    services: NotifyServiceInfo[];
+    subscriptions: NotifySubscription[];
+    channels: NotificationChannelState[];
+}
+
+// =============================================================================
 // Public directory
 // =============================================================================
 
