@@ -1672,6 +1672,7 @@ export interface DirectoryAgent {
     name: string;
     description: string;
     skills: string[];
+    x402?: boolean;
     x402Support: boolean;
     image?: string;
     avatar?: string;
@@ -1681,6 +1682,17 @@ export interface DirectoryAgent {
     walletTimestamp?: number;
     network: NetworkId;
     model: string;
+    target?: string;
+    route?: {
+        kind: "exact" | "bump" | "missing" | "invalid";
+        from: string;
+        to?: string;
+        checked: string;
+        reason?: string;
+        source?: string;
+        score?: number;
+        candidates?: string[];
+    };
     framework?: "manowar" | string;
     licensePrice: string;
     creatorFee?: number;
@@ -1695,8 +1707,14 @@ export interface DirectoryAgent {
     protocols: Array<{ name: string; version: string }>;
     connectors?: Array<{
         registryId: string;
-        name: string;
-        origin: string;
+        name?: string;
+        origin?: "mcp" | "onchain" | string;
+        tools?: Array<{
+            name: string;
+            description?: string;
+            parameters?: Record<string, unknown>;
+            inputSchema?: Record<string, unknown>;
+        }>;
     }>;
     createdAt: string;
     creator?: string;
