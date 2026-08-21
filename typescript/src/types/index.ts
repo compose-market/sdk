@@ -2013,7 +2013,7 @@ export interface MemoryItemDeleteParams extends MemoryItemQuery {
 
 export interface MemoryJobCreateParams {
     type: "consolidate" | "patterns_extract" | "archive_create" | "decay_update" | "cleanup";
-    execution?: "inline" | "temporal";
+    execution?: "inline" | "scheduled";
     agentWallet?: string;
     agentWallets?: string[];
     timeRange?: { start: number; end: number };
@@ -2029,11 +2029,9 @@ export interface MemoryJobCreateParams {
 export interface MemoryJobRecord {
     jobId: string;
     type: MemoryJobCreateParams["type"];
-    execution: "inline" | "temporal";
+    execution: "inline" | "scheduled";
     status: "running" | "completed" | "failed";
     agentWallet?: string;
-    temporalWorkflowId?: string;
-    temporalRunId?: string;
     data?: unknown;
     error?: string;
     createdAt: number;
