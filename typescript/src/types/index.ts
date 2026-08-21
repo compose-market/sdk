@@ -43,23 +43,21 @@ export type {
     SessionInvalidReason,
     AgentApprovalRequest,
     AgentApprovalResponse,
-    ArtifactCreatedEvent,
-    ChildEvent,
-    ConclaveEvent,
+    ApprovedPlanPayload,
+    ApprovedPlanTaskSeed,
+    Clarification,
     EventDisplay,
-    AgentRouteEvent,
-    AgentRuntimeEvent,
-    PlanEvent,
-    PlanTaskEvent,
+    PlanMissingInput,
     ProposalApproval,
+    ProposalClarification,
     ProposalParticipant,
     ProposalRecord,
+    ProposalResourceUse,
     ProposalSnapshot,
     ProposalState,
-    ProposalTask,
+    Task,
+    TaskReplacement,
     AgentStreamRequest,
-    ToolEvent,
-    TraceEvent,
     Attachment,
     AttachmentInput,
     AttachmentKind,
@@ -73,12 +71,11 @@ export type {
     ResponseUsage,
     ResponsesCreateParams,
     RuntimeAgentCard,
-    ModelArtifactRecord,
     ToolChoice,
     ToolDefinition,
     WorkflowStreamRequest,
 } from "@compose-market/core/types";
-export type { AgentStreamControls } from "@compose-market/core/msm";
+export type { AgentStreamControls } from "@compose-market/core/types";
 
 // Shared with core, re-exported verbatim.
 export type ErrorCode = CoreErrorCode;
@@ -88,9 +85,17 @@ export type PaymentRequired = CorePaymentRequired;
 export type PaymentRequiredResource = CorePaymentRequiredResource;
 export type PaymentPayload = CorePaymentPayload;
 export type X402PaymentSignature = CoreX402PaymentSignature;
-export type X402PaymentRequest = Omit<CoreX402PaymentRequest, "network"> & { network?: NetworkId | null };
 export type X402PaymentSigner = CoreX402PaymentSigner;
 export type PaymentMode = CorePaymentMode;
+
+// Shared with core, refined so `network` carries the SDK's `NetworkId` union
+// instead of the raw wire string.
+export type SessionActiveEvent = Omit<CoreSessionActiveEvent, "network"> & { network: NetworkId };
+export type SessionExpiredEvent = Omit<CoreSessionExpiredEvent, "network"> & { network: NetworkId };
+export type SessionLeaseEvent = Omit<CoreSessionLeaseEvent, "network"> & { network: NetworkId };
+export type SessionEvent = SessionActiveEvent | SessionExpiredEvent | SessionLeaseEvent;
+export type Alert = Omit<CoreAlert, "network"> & { network?: NetworkId | null };
+export type X402PaymentRequest = Omit<CoreX402PaymentRequest, "network"> & { network?: NetworkId | null };
 
 // =============================================================================
 // x402 facilitator (SDK-local product surface)
@@ -403,14 +408,6 @@ export interface ActiveSessionMetadata {
         };
     };
 }
-
-// Shared with core, refined so `network` carries the SDK's `NetworkId` union
-// instead of the raw wire string.
-export type SessionActiveEvent = Omit<CoreSessionActiveEvent, "network"> & { network: NetworkId };
-export type SessionExpiredEvent = Omit<CoreSessionExpiredEvent, "network"> & { network: NetworkId };
-export type SessionLeaseEvent = Omit<CoreSessionLeaseEvent, "network"> & { network: NetworkId };
-export type SessionEvent = SessionActiveEvent | SessionExpiredEvent | SessionLeaseEvent;
-export type Alert = Omit<CoreAlert, "network"> & { network?: NetworkId | null };
 
 // =============================================================================
 // Session-budget headers & live events
@@ -856,31 +853,6 @@ export interface DispenserCheckResponse {
     claimedOnNetwork?: NetworkId;
     claimedOnNetworkName?: string;
     claimedAt?: number;
-}
-
-// =============================================================================
-// Settlement status
-// =============================================================================
-
-export interface SettlementStatusInput {
-    userAddress?: string;
-    network?: NetworkId;
-}
-
-export interface SettlementBudgetInfo {
-    budgetLimit?: string | number;
-    budgetUsed?: string | number;
-    budgetLocked?: string | number;
-    budgetRemaining?: string | number;
-    expiresAt?: number;
-    network?: NetworkId;
-    [key: string]: unknown;
-}
-
-export interface SettlementStatusResponse {
-    hasActiveBudget: boolean;
-    message?: string;
-    budget?: SettlementBudgetInfo;
 }
 
 // =============================================================================
@@ -2247,4 +2219,50 @@ export interface BotchainCreateAccountResponse {
     status: "ready" | "pending";
     account: string;
     transactionHash?: string;
+}
+
+// =============================================================================
+// Botchain session approval relay (ERC-4337 v0.6, merchant-paid)
+// =============================================================================
+
+/** ERC-4337 v0.6 UserOperation as transported over the wire (bigints as decimal strings). */
+export interface BotchainSessionUserOperation {
+    sender: string;
+    nonce: string;
+    initCode: string;
+    callData: string;
+    callGasLimit: string;
+    verificationGasLimit: string;
+    preVerificationGas: string;
+    maxFeePerGas: string;
+    maxPriorityFeePerGas: string;
+    paymasterAndData: string;
+    signature?: string;
+}
+
+export interface BotchainPrepareSessionApprovalInput {
+    owner: string;
+    account: string;
+    /** Session budget to approve, in asset base units (wei) — decimal string. */
+    amount: string;
+}
+
+export interface BotchainPrepareSessionApprovalResponse {
+    userOp: BotchainSessionUserOperation;
+    userOpHash: string;
+    entryPoint: string;
+}
+
+export interface BotchainSubmitSessionApprovalInput {
+    owner: string;
+    account: string;
+    userOperation: BotchainSessionUserOperation & { signature: string };
+}
+
+export interface BotchainSubmitSessionApprovalResponse {
+    transactionHash: string;
+    /** Present on the immediate (200) response; absent while pending (202). */
+    success?: boolean;
+    reason?: string;
+    status?: "pending";
 }
