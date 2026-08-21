@@ -2231,3 +2231,20 @@ export interface SvmRelayResponse {
     signature: string;
     confirmed: boolean;
 }
+
+// =============================================================================
+// Botchain smart-account creation
+// =============================================================================
+
+export interface BotchainCreateAccountInput {
+    /** Owner EOA address (Thirdweb Social Login signer); any casing is normalized. */
+    owner: string;
+    /** Smart-account address predicted by the factory; any casing is normalized. */
+    account: string;
+}
+
+export interface BotchainCreateAccountResponse {
+    status: "ready" | "pending";
+    account: string;
+    transactionHash?: string;
+}
