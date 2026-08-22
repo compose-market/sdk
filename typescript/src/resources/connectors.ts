@@ -69,3 +69,28 @@ function requiredString(value: string | undefined, name: string): string {
     }
     return trimmed;
 }
+
+export class ConnectorsMcpsNamespace {
+    constructor(
+        private readonly catalogClient: HttpClient,
+        private readonly runtimeClient: HttpClient,
+        private readonly ctx: Context,
+    ) { }
+
+    list(input: McpListInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<McpListResponse> {
+        return this.catalogClient.request<McpListResponse>({
+            method: "GET",
+            path: "/mcps",
+            query: {
+                q: input.q,
+                search: input.search,
+                limit: input.limit,
+                offset: input.offset,
+                category: input.category,
+                status: input.status,
+            },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+}
