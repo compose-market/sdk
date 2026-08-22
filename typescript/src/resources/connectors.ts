@@ -104,4 +104,31 @@ export class ConnectorsMcpsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    categories(options: ConnectorsRequestOptions = {}): APIPromise<McpCategoriesResponse> {
+        return this.catalogClient.request<McpCategoriesResponse>({
+            method: "GET",
+            path: "/mcps/categories",
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+
+    tags(options: ConnectorsRequestOptions = {}): APIPromise<McpTagsResponse> {
+        return this.catalogClient.request<McpTagsResponse>({
+            method: "GET",
+            path: "/mcps/tags",
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+
+    meta(options: ConnectorsRequestOptions = {}): APIPromise<McpMetaResponse> {
+        return this.catalogClient.request<McpMetaResponse>({
+            method: "GET",
+            path: "/mcps/meta",
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
