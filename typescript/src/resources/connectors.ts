@@ -93,4 +93,15 @@ export class ConnectorsMcpsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    search(input: McpSearchInput, options: ConnectorsRequestOptions = {}): APIPromise<McpSearchResponse> {
+        const q = requiredString(input.q, "q");
+        return this.catalogClient.request<McpSearchResponse>({
+            method: "GET",
+            path: "/mcps/search",
+            query: { q, limit: input.limit },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
