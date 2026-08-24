@@ -151,4 +151,14 @@ export class ConnectorsMcpsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    spawn(slug: string, options: ConnectorsRequestOptions = {}): APIPromise<McpSpawnResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        return this.catalogClient.request<McpSpawnResponse>({
+            method: "GET",
+            path: `/mcps/${encodeURIComponent(normalizedSlug)}/spawn`,
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
