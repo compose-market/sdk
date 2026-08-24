@@ -131,4 +131,24 @@ export class ConnectorsMcpsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    get(slug: string, options: ConnectorsRequestOptions = {}): APIPromise<McpServerCard> {
+        const normalizedSlug = requiredString(slug, "slug");
+        return this.catalogClient.request<McpServerCard>({
+            method: "GET",
+            path: `/mcps/${encodeURIComponent(normalizedSlug)}`,
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+
+    actions(slug: string, options: ConnectorsRequestOptions = {}): APIPromise<McpActionsResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        return this.catalogClient.request<McpActionsResponse>({
+            method: "GET",
+            path: `/mcps/${encodeURIComponent(normalizedSlug)}/actions`,
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
