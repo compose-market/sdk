@@ -161,4 +161,27 @@ export class ConnectorsMcpsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    execute(
+        slug: string,
+        tool: string,
+        body: McpExecuteInput = {},
+        options: ConnectorsRequestOptions = {},
+    ): APIPromise<McpExecuteResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        const normalizedTool = requiredString(tool, "tool");
+        return this.runtimeClient.request<McpExecuteResponse>({
+            method: "POST",
+            path: `/connectors/mcps/${encodeURIComponent(normalizedSlug)}/execute/${encodeURIComponent(normalizedTool)}`,
+            body: {
+                args: body.args ?? {},
+                ...(body.identity ? { identity: body.identity } : {}),
+                ...(body.deadlineMs !== undefined ? { deadlineMs: body.deadlineMs } : {}),
+            },
+            headers: walletHeaders(this.ctx, body.identity?.userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
