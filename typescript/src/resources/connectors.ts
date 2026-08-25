@@ -202,3 +202,27 @@ export class ConnectorsMcpsNamespace {
         });
     }
 }
+
+export class ConnectorsOnchainNamespace {
+    constructor(
+        private readonly catalogClient: HttpClient,
+        private readonly runtimeClient: HttpClient,
+        private readonly ctx: Context,
+    ) { }
+
+    list(
+        inputOrOptions: OnchainListInput & ConnectorsRequestOptions = {},
+        options: ConnectorsRequestOptions = {},
+    ): APIPromise<OnchainListResponse> {
+        return this.catalogClient.request<OnchainListResponse>({
+            method: "GET",
+            path: "/onchain",
+            query: {
+                q: inputOrOptions.q,
+                search: inputOrOptions.search,
+            },
+            signal: options.signal ?? inputOrOptions.signal,
+            timeoutMs: options.timeoutMs ?? inputOrOptions.timeoutMs,
+        });
+    }
+}
