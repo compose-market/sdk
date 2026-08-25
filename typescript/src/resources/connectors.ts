@@ -184,4 +184,21 @@ export class ConnectorsMcpsNamespace {
             doNotRetry: true,
         });
     }
+
+    inspect(
+        slug: string,
+        body: McpInspectInput,
+        options: ConnectorsRequestOptions = {},
+    ): APIPromise<McpInspectResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        return this.runtimeClient.request<McpInspectResponse>({
+            method: "POST",
+            path: `/connectors/mcps/${encodeURIComponent(normalizedSlug)}/inspect`,
+            body,
+            headers: walletHeaders(this.ctx),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
