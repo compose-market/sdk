@@ -225,4 +225,25 @@ export class ConnectorsOnchainNamespace {
             timeoutMs: options.timeoutMs ?? inputOrOptions.timeoutMs,
         });
     }
+
+    get(slug: string, options: ConnectorsRequestOptions = {}): APIPromise<OnchainConnector> {
+        const normalizedSlug = requiredString(slug, "slug");
+        return this.catalogClient.request<OnchainConnector>({
+            method: "GET",
+            path: `/onchain/${encodeURIComponent(normalizedSlug)}`,
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+
+    action(slug: string, tool: string, options: ConnectorsRequestOptions = {}): APIPromise<OnchainActionResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        const normalizedTool = requiredString(tool, "tool");
+        return this.catalogClient.request<OnchainActionResponse>({
+            method: "GET",
+            path: `/onchain/${encodeURIComponent(normalizedSlug)}/actions/${encodeURIComponent(normalizedTool)}`,
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
