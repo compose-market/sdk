@@ -246,4 +246,27 @@ export class ConnectorsOnchainNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    execute(
+        slug: string,
+        tool: string,
+        body: OnchainExecuteInput = {},
+        options: ConnectorsRequestOptions = {},
+    ): APIPromise<OnchainExecuteResponse> {
+        const normalizedSlug = requiredString(slug, "slug");
+        const normalizedTool = requiredString(tool, "tool");
+        return this.runtimeClient.request<OnchainExecuteResponse>({
+            method: "POST",
+            path: `/connectors/onchain/${encodeURIComponent(normalizedSlug)}/execute/${encodeURIComponent(normalizedTool)}`,
+            body: {
+                args: body.args ?? {},
+                ...(body.identity ? { identity: body.identity } : {}),
+                ...(body.deadlineMs !== undefined ? { deadlineMs: body.deadlineMs } : {}),
+            },
+            headers: walletHeaders(this.ctx, body.identity?.userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
