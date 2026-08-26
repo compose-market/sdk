@@ -270,3 +270,24 @@ export class ConnectorsOnchainNamespace {
         });
     }
 }
+
+export class ConnectorsAccountToolkitsNamespace {
+    constructor(private readonly catalogClient: HttpClient) { }
+
+    list(input: AccountToolkitsInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<AccountToolkitsResponse> {
+        return this.catalogClient.request<AccountToolkitsResponse>({
+            method: "GET",
+            path: "/accounts/toolkits",
+            query: {
+                q: input.q,
+                search: input.search,
+                limit: input.limit,
+                offset: input.offset,
+                authMode: input.authMode,
+                category: input.category,
+            },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+}
