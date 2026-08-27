@@ -306,3 +306,32 @@ export class ConnectorsAccountToolkitsNamespace {
         });
     }
 }
+
+export class ConnectorsAccountsNamespace {
+    readonly toolkits: ConnectorsAccountToolkitsNamespace;
+
+    constructor(
+        private readonly catalogClient: HttpClient,
+        private readonly runtimeClient: HttpClient,
+        private readonly ctx: Context,
+    ) {
+        this.toolkits = new ConnectorsAccountToolkitsNamespace(catalogClient);
+    }
+
+    catalog(input: AccountToolkitsInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<AccountToolkitsResponse> {
+        return this.catalogClient.request<AccountToolkitsResponse>({
+            method: "GET",
+            path: "/accounts",
+            query: {
+                q: input.q,
+                search: input.search,
+                limit: input.limit,
+                offset: input.offset,
+                authMode: input.authMode,
+                category: input.category,
+            },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+}
