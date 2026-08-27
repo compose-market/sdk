@@ -334,4 +334,16 @@ export class ConnectorsAccountsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    list(input: AccountListInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<AccountListResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        return this.runtimeClient.request<AccountListResponse>({
+            method: "GET",
+            path: "/connectors/accounts",
+            query: { userAddress, toolkit: input.toolkit },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
