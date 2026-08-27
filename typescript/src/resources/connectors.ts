@@ -290,4 +290,19 @@ export class ConnectorsAccountToolkitsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    actions(
+        toolkit: string,
+        input: AccountToolkitActionsInput = {},
+        options: ConnectorsRequestOptions = {},
+    ): APIPromise<AccountToolkitActionsResponse> {
+        const normalizedToolkit = requiredString(toolkit, "toolkit");
+        return this.catalogClient.request<AccountToolkitActionsResponse>({
+            method: "GET",
+            path: `/accounts/toolkits/${encodeURIComponent(normalizedToolkit)}/actions`,
+            query: { limit: input.limit },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
