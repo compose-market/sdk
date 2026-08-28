@@ -392,4 +392,18 @@ export class ConnectorsAccountsNamespace {
             doNotRetry: true,
         });
     }
+
+    revoke(input: AccountGrantInput, options: ConnectorsRequestOptions = {}): APIPromise<AccountWriteResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const toolkit = requiredString(input.toolkit, "toolkit");
+        return this.runtimeClient.request<AccountWriteResponse>({
+            method: "POST",
+            path: "/connectors/accounts/revoke",
+            body: { userAddress, toolkit },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
