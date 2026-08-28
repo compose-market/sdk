@@ -360,4 +360,22 @@ export class ConnectorsAccountsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    connect(input: AccountConnectInput, options: ConnectorsRequestOptions = {}): APIPromise<AccountConnectResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const toolkit = requiredString(input.toolkit, "toolkit");
+        return this.runtimeClient.request<AccountConnectResponse>({
+            method: "POST",
+            path: "/connectors/accounts/connect",
+            body: {
+                userAddress,
+                toolkit,
+                ...(input.callbackUrl ? { callbackUrl: input.callbackUrl } : {}),
+            },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
