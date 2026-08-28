@@ -346,4 +346,18 @@ export class ConnectorsAccountsNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    status(input: AccountStatusInput, options: ConnectorsRequestOptions = {}): APIPromise<AccountStatusResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const toolkit = requiredString(input.toolkit, "toolkit");
+        const connectedAccountId = requiredString(input.connectedAccountId, "connectedAccountId");
+        return this.runtimeClient.request<AccountStatusResponse>({
+            method: "GET",
+            path: "/connectors/accounts/status",
+            query: { userAddress, toolkit, connectedAccountId },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
