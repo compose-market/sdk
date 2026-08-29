@@ -444,3 +444,22 @@ export class ConnectorsAccountsNamespace {
         });
     }
 }
+
+export class ConnectorsGatedNamespace {
+    constructor(
+        private readonly runtimeClient: HttpClient,
+        private readonly ctx: Context,
+    ) { }
+
+    list(input: GatedListInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<GatedListResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        return this.runtimeClient.request<GatedListResponse>({
+            method: "GET",
+            path: "/connectors/gated",
+            query: { userAddress },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+}
