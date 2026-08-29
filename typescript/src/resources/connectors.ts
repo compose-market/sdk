@@ -406,4 +406,26 @@ export class ConnectorsAccountsNamespace {
             doNotRetry: true,
         });
     }
+
+    execute(input: AccountExecuteInput, options: ConnectorsRequestOptions = {}): APIPromise<AccountExecuteResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const toolkit = requiredString(input.toolkit, "toolkit");
+        const action = requiredString(input.action, "action");
+        return this.runtimeClient.request<AccountExecuteResponse>({
+            method: "POST",
+            path: "/connectors/accounts/execute",
+            body: {
+                userAddress,
+                toolkit,
+                ...(input.connectedAccountId ? { connectedAccountId: input.connectedAccountId } : {}),
+                action,
+                ...(input.params ? { params: input.params } : {}),
+                ...(input.text ? { text: input.text } : {}),
+            },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
