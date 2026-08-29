@@ -428,4 +428,19 @@ export class ConnectorsAccountsNamespace {
             doNotRetry: true,
         });
     }
+
+    disconnect(input: AccountDisconnectInput, options: ConnectorsRequestOptions = {}): APIPromise<AccountDisconnectResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const toolkit = requiredString(input.toolkit, "toolkit");
+        const connectedAccountId = requiredString(input.connectedAccountId, "connectedAccountId");
+        return this.runtimeClient.request<AccountDisconnectResponse>({
+            method: "DELETE",
+            path: "/connectors/accounts",
+            body: { userAddress, toolkit, connectedAccountId },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
