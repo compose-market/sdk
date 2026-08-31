@@ -462,4 +462,22 @@ export class ConnectorsGatedNamespace {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    connect(input: GatedConnectInput, options: ConnectorsRequestOptions = {}): APIPromise<GatedConnectResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const slug = requiredString(input.slug, "slug");
+        return this.runtimeClient.request<GatedConnectResponse>({
+            method: "POST",
+            path: "/connectors/gated/connect",
+            body: {
+                userAddress,
+                slug,
+                vars: input.vars,
+            },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
