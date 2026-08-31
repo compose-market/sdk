@@ -508,4 +508,18 @@ export class ConnectorsGatedNamespace {
             doNotRetry: true,
         });
     }
+
+    disconnect(input: GatedDisconnectInput, options: ConnectorsRequestOptions = {}): APIPromise<GatedWriteResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const slug = requiredString(input.slug, "slug");
+        return this.runtimeClient.request<GatedWriteResponse>({
+            method: "POST",
+            path: "/connectors/gated/disconnect",
+            body: { userAddress, slug },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
