@@ -480,4 +480,18 @@ export class ConnectorsGatedNamespace {
             doNotRetry: true,
         });
     }
+
+    grant(input: GatedGrantInput, options: ConnectorsRequestOptions = {}): APIPromise<GatedWriteResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const slug = requiredString(input.slug, "slug");
+        return this.runtimeClient.request<GatedWriteResponse>({
+            method: "POST",
+            path: "/connectors/gated/grant",
+            body: { userAddress, slug },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
