@@ -559,4 +559,8 @@ export class ConnectorsResource {
             timeoutMs: options.timeoutMs,
         });
     }
+
+    catalog(input: ConnectorsCatalogInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<ConnectorsCatalogResponse> {
+        return this.all(input, options);
+    }
 }
