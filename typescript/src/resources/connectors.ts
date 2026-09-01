@@ -563,4 +563,16 @@ export class ConnectorsResource {
     catalog(input: ConnectorsCatalogInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<ConnectorsCatalogResponse> {
         return this.all(input, options);
     }
+
+    status(input: ConnectorsStatusInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<ConnectorsStatusResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        return this.runtimeClient.request<ConnectorsStatusResponse>({
+            method: "GET",
+            path: "/connectors/status",
+            query: { userAddress },
+            headers: walletHeaders(this.ctx, userAddress),
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
 }
