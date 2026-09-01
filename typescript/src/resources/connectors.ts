@@ -523,3 +523,40 @@ export class ConnectorsGatedNamespace {
         });
     }
 }
+
+export class ConnectorsResource {
+    readonly mcps: ConnectorsMcpsNamespace;
+    readonly onchain: ConnectorsOnchainNamespace;
+    readonly accounts: ConnectorsAccountsNamespace;
+    readonly gated: ConnectorsGatedNamespace;
+
+    constructor(
+        private readonly catalogClient: HttpClient,
+        private readonly runtimeClient: HttpClient,
+        private readonly ctx: Context,
+    ) {
+        this.mcps = new ConnectorsMcpsNamespace(catalogClient, runtimeClient, ctx);
+        this.onchain = new ConnectorsOnchainNamespace(catalogClient, runtimeClient, ctx);
+        this.accounts = new ConnectorsAccountsNamespace(catalogClient, runtimeClient, ctx);
+        this.gated = new ConnectorsGatedNamespace(runtimeClient, ctx);
+    }
+
+    all(input: ConnectorsCatalogInput = {}, options: ConnectorsRequestOptions = {}): APIPromise<ConnectorsCatalogResponse> {
+        const origin = Array.isArray(input.origin) ? input.origin.join(",") : input.origin;
+        return this.catalogClient.request<ConnectorsCatalogResponse>({
+            method: "GET",
+            path: "/",
+            query: {
+                q: input.q,
+                search: input.search,
+                limit: input.limit,
+                offset: input.offset,
+                origin,
+                authMode: input.authMode,
+                category: input.category,
+            },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+        });
+    }
+}
