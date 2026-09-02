@@ -64,6 +64,19 @@ export class Agent {
         });
     }
 
+    /**
+     * Watch a run's plan lifecycle over SSE: snapshot of the current
+     * proposal and connector requests, durable child-event replay, then
+     * live transitions until the plan reaches a terminal state or the
+     * watch times out. Unpaid — observation only.
+     */
+    watch(
+        params: AgentWatchParams,
+        options: CallOptions = {},
+    ): AsyncGenerator<RunEvent, StreamResult, void> {
+        return driveAgentWatch(this.ctx, params, options);
+    }
+
     async stop(params: { agentWallet: string; runId: string; threadId?: string }): Promise<{ stopped: boolean }> {
         const wallet = this.ctx.getWalletMaybe();
         const token = this.ctx.getTokenMaybe();
