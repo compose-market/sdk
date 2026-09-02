@@ -4,14 +4,16 @@ import type { HttpClient } from "../http.js";
 import type { EventBus } from "../events.js";
 import type {
     AgentApprovalResponse,
+    AgentConnectorDecisionInput,
+    AgentConnectorDecisionResponse,
     AgentDecisionInput,
+    AgentRunStateResponse,
     AgentStreamCreateParams,
-    Receipt,
+    AgentWatchParams,
     X402PaymentSigner,
 } from "../types/index.js";
-import { extractReceiptFromResponse } from "@compose-market/core/sse/receipt";
-import { extractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
 import { streamEvents, type RunEvent, type StreamResult } from "@compose-market/core/sse/stream";
+import { emitHeaders, mergeSignals } from "./shared.js";
 import {
     buildCallHeaders,
     type CallOptions,
@@ -36,6 +38,30 @@ export class Agent {
         options: CallOptions = {},
     ): AsyncGenerator<RunEvent, StreamResult, void> {
         return driveAgentStream(this.ctx, params, options);
+    }
+
+    /**
+     * Durable run state for reattach/resume: the thread's current plan state
+     * machine (plan + connector requests) persisted in Valkey.
+     */
+    async runState(params: {
+        agentWallet: string;
+        runId: string;
+        threadId: string;
+    }): Promise<AgentRunStateResponse> {
+        const wallet = this.ctx.getWalletMaybe();
+        const token = this.ctx.getTokenMaybe();
+        const path = `/agent/${encodeURIComponent(params.agentWallet)}/runs/${encodeURIComponent(params.runId)}/state`
+            + `?threadId=${encodeURIComponent(params.threadId)}`;
+        return this.ctx.http.request<AgentRunStateResponse>({
+            method: "GET",
+            path,
+            headers: {
+                key: token,
+                userAddress: wallet.address,
+                network: wallet.network,
+            },
+        });
     }
 
     async stop(params: { agentWallet: string; runId: string; threadId?: string }): Promise<{ stopped: boolean }> {
