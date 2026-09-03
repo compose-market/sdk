@@ -118,6 +118,30 @@ export class Agent {
             },
         });
     }
+
+    async decideConnector(params: AgentConnectorDecisionInput): Promise<AgentConnectorDecisionResponse> {
+        const wallet = this.ctx.getWalletMaybe();
+        const token = this.ctx.getTokenMaybe();
+        const path = `/agent/${encodeURIComponent(params.agentWallet)}/runs/${encodeURIComponent(params.runId)}/connector`;
+        return this.ctx.http.request<AgentConnectorDecisionResponse>({
+            method: "POST",
+            path,
+            headers: {
+                key: token,
+                userAddress: params.userAddress ?? wallet.address,
+                network: wallet.network,
+            },
+            body: {
+                requestId: params.requestId,
+                decision: params.decision,
+                ...(params.userAddress ? { userAddress: params.userAddress } : {}),
+                ...(params.vars ? { vars: params.vars } : {}),
+                ...(params.credentials ? { credentials: params.credentials } : {}),
+                ...(params.credential ? { credential: params.credential } : {}),
+                ...(params.apiKey ? { apiKey: params.apiKey } : {}),
+            },
+        });
+    }
 }
 
 async function* driveAgentStream(
