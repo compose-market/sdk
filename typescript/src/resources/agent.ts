@@ -152,10 +152,16 @@ async function* driveAgentStream(
     const { agentWallet, ...body } = params;
     const wallet = ctx.getWalletMaybe();
     const token = ctx.getTokenMaybe();
-    const timeoutController = new AbortController();
-    const timeoutMs = options.timeoutMs ?? 10 * 60 * 1000;
-    const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-    const requestSignal = mergeSignals(options.signal, timeoutController.signal);
+    const explicitTimeoutMs = typeof options.timeoutMs === "number" && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : undefined;
+    const timeoutController = explicitTimeoutMs !== undefined ? new AbortController() : undefined;
+    const timer = timeoutController && explicitTimeoutMs !== undefined
+        ? setTimeout(() => timeoutController.abort(), explicitTimeoutMs)
+        : undefined;
+    const requestSignal = timeoutController
+        ? mergeSignals(options.signal, timeoutController.signal)
+        : { signal: options.signal, cleanup: () => {} };
     let response: Response;
 
     try {
@@ -168,12 +174,12 @@ async function* driveAgentStream(
                 runId: params.runId ?? options.runId,
             },
             signal: requestSignal.signal,
-            timeoutMs,
+            timeoutMs: explicitTimeoutMs ?? Number.POSITIVE_INFINITY,
             expectStream: true,
         }, options);
     } catch (error) {
         requestSignal.cleanup();
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         if (error instanceof SdkError) throw error;
         throw new SdkError({
             code: "network_error",
@@ -200,9 +206,18 @@ async function* driveAgentStream(
             ...(params.runId ? { runId: params.runId, rootId: params.runId } : {}),
             signal: requestSignal.signal,
         });
+        if (result.receipt && !headerReceipt) {
+            ctx.events.emit("receipt", {
+                userAddress: wallet.address,
+                network: wallet.network,
+                receipt: result.receipt,
+                requestId,
+                source: "stream",
+            });
+        }
         return result.receipt ? result : headerReceipt ? { receipt: headerReceipt } : result;
     } finally {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         requestSignal.cleanup();
         try { await response.body?.cancel(); } catch { /* best effort */ }
     }
