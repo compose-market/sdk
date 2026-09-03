@@ -80,19 +80,15 @@ export class Agent {
     async stop(params: { agentWallet: string; runId: string; threadId?: string }): Promise<{ stopped: boolean }> {
         const wallet = this.ctx.getWalletMaybe();
         const token = this.ctx.getTokenMaybe();
-        const headers: Record<string, string> = {
-            "Content-Type": "application/json",
-            "User-Agent": this.ctx.userAgent,
-        };
-        if (token) headers.Authorization = `Bearer ${token}`;
-        if (wallet.address) headers["x-session-user-address"] = wallet.address;
-        if (wallet.network !== null) headers["x-network-id"] = String(wallet.network);
-
         const path = `/agent/${encodeURIComponent(params.agentWallet)}/runs/${encodeURIComponent(params.runId)}/stop`;
         const response = await this.ctx.http.request<{ stopped: boolean }>({
             method: "POST",
             path,
-            headers,
+            headers: {
+                key: token,
+                userAddress: wallet.address,
+                network: wallet.network,
+            },
             body: params.threadId ? { threadId: params.threadId } : {},
         }).withResponse();
         return { stopped: Boolean(response.data?.stopped) };
