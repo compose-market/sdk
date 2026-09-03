@@ -97,27 +97,24 @@ export class Agent {
     async decide(params: AgentDecisionInput): Promise<AgentApprovalResponse> {
         const wallet = this.ctx.getWalletMaybe();
         const token = this.ctx.getTokenMaybe();
-        const headers: Record<string, string> = {
-            "Content-Type": "application/json",
-            "User-Agent": this.ctx.userAgent,
-        };
-        if (token) headers.Authorization = `Bearer ${token}`;
-        if (wallet.address) headers["x-session-user-address"] = wallet.address;
-        if (wallet.network !== null) headers["x-network-id"] = String(wallet.network);
-
         const path = `/agent/${encodeURIComponent(params.agentWallet)}/runs/${encodeURIComponent(params.runId)}/approval`;
         return this.ctx.http.request<AgentApprovalResponse>({
             method: "POST",
             path,
-            headers,
+            headers: {
+                key: token,
+                userAddress: params.approver ?? wallet.address,
+                network: wallet.network,
+            },
             body: {
                 ...(params.approvalId ? { approvalId: params.approvalId } : {}),
                 proposalId: params.proposalId,
-                proposalVersion: params.proposalVersion,
-                decision: params.decision,
+                ...(params.proposalVersion !== undefined ? { proposalVersion: params.proposalVersion } : {}),
+                ...(params.decision ? { decision: params.decision } : {}),
                 ...(params.approver ? { approver: params.approver } : {}),
                 ...(params.reason ? { reason: params.reason } : {}),
                 ...(params.feedback ? { feedback: params.feedback } : {}),
+                ...(params.answer !== undefined ? { answer: params.answer } : {}),
             },
         });
     }
