@@ -1,12 +1,11 @@
 import { Error as SdkError } from "../errors.js";
 import type { NetworkId } from "../chains/index.js";
-import type { HttpClient } from "../http.js";
+import { applySdkClientHeaders, type HttpClient } from "../http.js";
 import type { EventBus } from "../events.js";
-import type { Receipt, WorkflowStreamCreateParams, X402PaymentSigner } from "../types/index.js";
-import { extractReceiptFromResponse } from "@compose-market/core/sse/receipt";
-import { extractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
+import type { WorkflowStreamCreateParams, X402PaymentSigner } from "../types/index.js";
 import { streamEvents, type RunEvent, type StreamResult } from "@compose-market/core/sse/stream";
 import { buildCallHeaders, type CallOptions, requestResponseWithPayment } from "./inference.js";
+import { emitHeaders, mergeSignals } from "./shared.js";
 
 export interface WorkflowResourceContext {
     baseUrl: string;
@@ -32,10 +31,11 @@ export class WorkflowResource {
     stop(workflowWallet: string, threadId: string, options: { signal?: AbortSignal } = {}): Promise<Response> {
         const wallet = this.ctx.getWalletMaybe();
         const token = this.ctx.getTokenMaybe();
-        const headers = new Headers({ "Content-Type": "application/json", "User-Agent": this.ctx.userAgent });
+        const headers = new Headers({ "Content-Type": "application/json" });
         if (token) headers.set("Authorization", `Bearer ${token}`);
         if (wallet.address) headers.set("x-session-user-address", wallet.address);
         if (wallet.network !== null) headers.set("x-network-id", String(wallet.network));
+        applySdkClientHeaders(headers, this.ctx.userAgent);
         return this.ctx.fetch(`${this.ctx.baseUrl}/workflow/${encodeURIComponent(workflowWallet)}/stop`, {
             method: "POST",
             headers,
