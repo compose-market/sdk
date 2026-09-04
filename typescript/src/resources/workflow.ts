@@ -92,36 +92,21 @@ async function* driveWorkflowStream(
             ...(params.runId ? { runId: params.runId, rootId: params.runId } : {}),
             signal: requestSignal.signal,
         });
+        if (result.receipt && !headerReceipt) {
+            ctx.events.emit("receipt", {
+                userAddress: wallet.address,
+                network: wallet.network,
+                receipt: result.receipt,
+                requestId,
+                source: "stream",
+            });
+        }
         return result.receipt ? result : headerReceipt ? { receipt: headerReceipt } : result;
     } finally {
         clearTimeout(timer);
         requestSignal.cleanup();
         try { await response.body?.cancel(); } catch { /* best effort */ }
     }
-}
-
-function emitHeaders(
-    ctx: WorkflowResourceContext,
-    response: Response,
-    requestId: string | null,
-    wallet: { address: string | null; network: NetworkId | null },
-): Receipt | null {
-    const receipt = extractReceiptFromResponse(response);
-    const { budget, sessionInvalidReason } = extractSessionBudgetFromResponse(response);
-    if (receipt) ctx.events.emit("receipt", { userAddress: wallet.address, network: wallet.network, receipt, requestId, source: "response-header" });
-    if (budget) ctx.events.emit("budget", { userAddress: wallet.address, network: wallet.network, snapshot: budget, requestId });
-    if (sessionInvalidReason) ctx.events.emit("sessionInvalid", { userAddress: wallet.address, network: wallet.network, reason: sessionInvalidReason, requestId });
-    return receipt;
-}
-
-function mergeSignals(a: AbortSignal | undefined, b: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
-    if (!a) return { signal: b, cleanup: () => { } };
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    if (a.aborted || b.aborted) controller.abort();
-    a.addEventListener("abort", abort, { once: true });
-    b.addEventListener("abort", abort, { once: true });
-    return { signal: controller.signal, cleanup: () => { a.removeEventListener("abort", abort); b.removeEventListener("abort", abort); } };
 }
 
 export type { WorkflowStreamCreateParams, RunEvent as WorkflowEvent };
