@@ -11,6 +11,10 @@ export interface AnalyticsGetOptions {
     userAddress: string;
 }
 
+interface AnalyticsContext {
+    getTokenMaybe?: () => string | null;
+}
+
 function serializeNetworks(networks: string[] | undefined): string | undefined {
     if (!networks || networks.length === 0) return undefined;
     return [...new Set(networks)].sort().join(",");
@@ -19,7 +23,10 @@ function serializeNetworks(networks: string[] | undefined): string | undefined {
 export class Analytics {
     private readonly events: EventsResource;
 
-    constructor(private readonly client: HttpClient) {
+    constructor(
+        private readonly client: HttpClient,
+        private readonly ctx: AnalyticsContext = {},
+    ) {
         this.events = new EventsResource(client, "inference-analytics", "/api/analytics/inference/events");
     }
 
