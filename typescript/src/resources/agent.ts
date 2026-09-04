@@ -223,34 +223,79 @@ async function* driveAgentStream(
     }
 }
 
-function emitHeaders(
+async function* driveAgentWatch(
     ctx: AgentContext,
-    response: Response,
-    requestId: string | null,
-    wallet: { address: string | null; network: NetworkId | null },
-): Receipt | null {
-    const receipt = extractReceiptFromResponse(response);
-    const { budget, sessionInvalidReason } = extractSessionBudgetFromResponse(response);
-    if (receipt) ctx.events.emit("receipt", { userAddress: wallet.address, network: wallet.network, receipt, requestId, source: "response-header" });
-    if (budget) ctx.events.emit("budget", { userAddress: wallet.address, network: wallet.network, snapshot: budget, requestId });
-    if (sessionInvalidReason) ctx.events.emit("sessionInvalid", { userAddress: wallet.address, network: wallet.network, reason: sessionInvalidReason, requestId });
-    return receipt;
+    params: AgentWatchParams,
+    options: CallOptions,
+): AsyncGenerator<RunEvent, StreamResult, void> {
+    const wallet = ctx.getWalletMaybe();
+    const token = ctx.getTokenMaybe();
+    const explicitTimeoutMs = typeof options.timeoutMs === "number" && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : undefined;
+    const timeoutController = explicitTimeoutMs !== undefined ? new AbortController() : undefined;
+    const timer = timeoutController && explicitTimeoutMs !== undefined
+        ? setTimeout(() => timeoutController.abort(), explicitTimeoutMs)
+        : undefined;
+    const requestSignal = timeoutController
+        ? mergeSignals(options.signal, timeoutController.signal)
+        : { signal: options.signal, cleanup: () => {} };
+    const query = new URLSearchParams({ threadId: params.threadId });
+    if (params.timeoutMs) query.set("timeoutMs", String(params.timeoutMs));
+    if (params.afterSeq !== undefined && Number.isFinite(params.afterSeq)) {
+        query.set("afterSeq", String(Math.max(0, Math.floor(params.afterSeq))));
+    }
+    const callHeaders = buildCallHeaders(options, wallet, token);
+    if (params.afterSeq !== undefined && Number.isFinite(params.afterSeq)) {
+        callHeaders.extra = {
+            ...(callHeaders.extra ?? {}),
+            "Last-Event-ID": String(Math.max(0, Math.floor(params.afterSeq))),
+        };
+    }
+    let response: Response;
+
+    try {
+        response = await requestResponseWithPayment<unknown>(ctx.http, ctx, {
+            method: "GET",
+            path: `/agent/${encodeURIComponent(params.agentWallet)}/runs/${encodeURIComponent(params.runId)}/events`
+                + `?${query.toString()}`,
+            headers: callHeaders,
+            signal: requestSignal.signal,
+            timeoutMs: explicitTimeoutMs ?? Number.POSITIVE_INFINITY,
+            expectStream: true,
+        }, options);
+    } catch (error) {
+        requestSignal.cleanup();
+        if (timer !== undefined) clearTimeout(timer);
+        if (error instanceof SdkError) throw error;
+        throw new SdkError({
+            code: "network_error",
+            message: error instanceof Error ? error.message : String(error),
+        });
+    }
+
+    try {
+        if (!response.ok) {
+            const text = await response.text().catch(() => "");
+            throw new SdkError({
+                code: "upstream_error",
+                message: `Agent runtime watch returned ${response.status}: ${text.slice(0, 500)}`,
+                status: response.status,
+            });
+        }
+        if (!response.body) {
+            throw new SdkError({ code: "upstream_error", message: "Agent runtime watch had no body" });
+        }
+
+        return yield* streamEvents(response.body, {
+            ...(params.runId ? { runId: params.runId, rootId: params.runId } : {}),
+            signal: requestSignal.signal,
+        });
+    } finally {
+        if (timer !== undefined) clearTimeout(timer);
+        requestSignal.cleanup();
+        try { await response.body?.cancel(); } catch { /* best effort */ }
+    }
 }
 
-function mergeSignals(a: AbortSignal | undefined, b: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
-    if (!a) return { signal: b, cleanup: () => { } };
-    const controller = new AbortController();
-    const abort = () => controller.abort();
-    if (a.aborted || b.aborted) controller.abort();
-    a.addEventListener("abort", abort, { once: true });
-    b.addEventListener("abort", abort, { once: true });
-    return {
-        signal: controller.signal,
-        cleanup: () => {
-            a.removeEventListener("abort", abort);
-            b.removeEventListener("abort", abort);
-        },
-    };
-}
-
-export type { AgentDecisionInput, AgentStreamCreateParams, RunEvent };
+export type { AgentConnectorDecisionInput, AgentDecisionInput, AgentRunStateResponse, AgentStreamCreateParams, AgentWatchParams, RunEvent };
