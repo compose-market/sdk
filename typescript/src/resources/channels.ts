@@ -90,7 +90,7 @@ export class Channels {
     }
 
     status(channel: ChannelName, input: ChannelStatusInput, options: Options = {}): APIPromise<ChannelStatusResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<ChannelStatusResponse>({
             method: "GET",
