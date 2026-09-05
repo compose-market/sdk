@@ -12,6 +12,7 @@ import type {
     ChannelStatusInput,
     ChannelStatusResponse,
 } from "../types/index.js";
+import { resolveUserAddress } from "./shared.js";
 
 interface Context {
     getWalletMaybe(): { address: string | null; network: NetworkId | null };
@@ -75,7 +76,7 @@ export class Channels {
     }
 
     link(channel: ChannelName, input: ChannelLinkInput, options: Options = {}): APIPromise<ChannelLinkResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<ChannelLinkResponse>({
             method: "POST",
