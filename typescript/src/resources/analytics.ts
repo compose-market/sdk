@@ -47,8 +47,11 @@ export class Analytics {
                 ...filters,
                 networks: serializeNetworks(filters.networks),
             },
-            headers: { userAddress },
-            stripDefaultHeaders: ["authorization", "payment-signature", "x-network-id"],
+            headers: {
+                key: this.ctx.getTokenMaybe?.() ?? undefined,
+                userAddress,
+            },
+            stripDefaultHeaders: ["payment-signature", "x-network-id"],
         });
     }
 
