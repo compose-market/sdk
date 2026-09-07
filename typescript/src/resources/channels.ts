@@ -34,14 +34,6 @@ const CHANNEL_STRIPPED_HEADERS = [
     "payment-signature",
 ] as const;
 
-function user(input: { userAddress?: string }, fallback: string | null): string {
-    const resolved = input.userAddress ?? fallback;
-    if (!resolved) {
-        throw new BadRequestError({ message: "userAddress is required. Attach a wallet or pass userAddress." });
-    }
-    return resolved;
-}
-
 function agent(input: { agentWallet?: string }): string {
     if (!input.agentWallet) {
         throw new BadRequestError({ message: "agentWallet is required." });
@@ -103,7 +95,7 @@ export class Channels {
     }
 
     disconnect(channel: ChannelName, input: ChannelDisconnectInput, options: Options = {}): APIPromise<ChannelDisconnectResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<ChannelDisconnectResponse>({
             method: "POST",
