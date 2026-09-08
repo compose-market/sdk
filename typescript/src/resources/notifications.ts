@@ -38,3 +38,29 @@ function service(input: { service?: NotifyServiceName }): NotifyServiceName {
     }
     return input.service;
 }
+
+/**
+ * ChainGPT notification subscriptions on the channels service:
+ * pollers (alerts, news) with per-service filters and a 6/12/24h frequency,
+ * and bridge permissions for the '/assistant' and '/compliance' slash-commands
+ * — all keyed by the user's wallet address and delivered over the user's existing
+ * channel routes.
+ */
+export class Notifications {
+    constructor(
+        private readonly client: HttpClient,
+        private readonly ctx: Context,
+    ) { }
+
+    list(input: NotificationsListInput, options: Options = {}): APIPromise<NotificationsListResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        return this.client.request<NotificationsListResponse>({
+            method: "GET",
+            path: "/channels/notifications",
+            query: { userAddress },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            stripDefaultHeaders: [...NOTIFICATIONS_STRIPPED_HEADERS],
+        });
+    }
+}
