@@ -63,4 +63,18 @@ export class Notifications {
             stripDefaultHeaders: [...NOTIFICATIONS_STRIPPED_HEADERS],
         });
     }
+
+    save(input: NotificationsSaveInput, options: Options = {}): APIPromise<NotificationsSaveResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        const name = service(input);
+        return this.client.request<NotificationsSaveResponse>({
+            method: "POST",
+            path: "/channels/notifications",
+            body: { ...input, userAddress, service: name },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+            stripDefaultHeaders: [...NOTIFICATIONS_STRIPPED_HEADERS],
+        });
+    }
 }
