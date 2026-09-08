@@ -77,4 +77,22 @@ export class Notifications {
             stripDefaultHeaders: [...NOTIFICATIONS_STRIPPED_HEADERS],
         });
     }
+
+    /**
+     * Create a native notifications pairing link for a channel. The link
+     * carries the user's wallet address only — no agent identity is
+     * involved anywhere on the notifications surface.
+     */
+    link(channel: ChannelName, input: NotificationsLinkInput, options: Options = {}): APIPromise<NotificationsLinkResponse> {
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
+        return this.client.request<NotificationsLinkResponse>({
+            method: "POST",
+            path: `/channels/notifications/${encodeURIComponent(channel)}/link`,
+            body: { userAddress },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+            stripDefaultHeaders: [...NOTIFICATIONS_STRIPPED_HEADERS],
+        });
+    }
 }
