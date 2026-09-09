@@ -55,4 +55,30 @@ export class BotchainResource {
             doNotRetry: true,
         });
     }
+
+    /**
+     * Build the merchant-relayed v0.6 UserOperation for the session approval.
+     * The facilitator owns the approval intent (asset, spender, encoding) —
+     * only the budget amount comes from the client. The returned `userOpHash`
+     * is signed by the admin wallet off-chain and submitted via
+     * `submitSessionApproval`.
+     */
+    prepareSessionApproval(
+        input: BotchainPrepareSessionApprovalInput,
+        options: BotchainRequestOptions = {},
+    ): APIPromise<BotchainPrepareSessionApprovalResponse> {
+        const owner = evmAddress(input.owner, "owner");
+        const account = evmAddress(input.account, "account");
+        if (typeof input.amount !== "string" || !/^\d+$/u.test(input.amount)) {
+            throw new BadRequestError({ message: "amount must be a decimal string" });
+        }
+        return this.client.request<BotchainPrepareSessionApprovalResponse>({
+            method: "POST",
+            path: "/api/botchain/session/prepare",
+            body: { owner, account, amount: input.amount },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
 }
