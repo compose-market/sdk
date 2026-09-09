@@ -31,3 +31,28 @@ function hexBytes(value: string, field: string): string {
     }
     return value.toLowerCase();
 }
+
+/**
+ * Botchain Mainnet (eip155:677) smart-account lifecycle. Account creation
+ * is paid by the Compose merchant wallet through the existing Thirdweb
+ * account factory; already-deployed accounts return `status: "ready"`.
+ */
+export class BotchainResource {
+    constructor(private readonly client: HttpClient) {}
+
+    createAccount(
+        input: BotchainCreateAccountInput,
+        options: BotchainRequestOptions = {},
+    ): APIPromise<BotchainCreateAccountResponse> {
+        const owner = evmAddress(input.owner, "owner");
+        const account = evmAddress(input.account, "account");
+        return this.client.request<BotchainCreateAccountResponse>({
+            method: "POST",
+            path: "/api/botchain/account/create",
+            body: { owner, account },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs,
+            doNotRetry: true,
+        });
+    }
+}
