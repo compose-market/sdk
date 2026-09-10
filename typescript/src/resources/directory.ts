@@ -7,6 +7,7 @@ import type {
     DirectoryWorkflow,
     DirectoryWorkflowListResponse,
 } from "../types/index.js";
+import type { NetworkId } from "../chains/index.js";
 
 export interface DirectoryRequestOptions {
     signal?: AbortSignal;
@@ -20,6 +21,8 @@ export interface DirectoryAgentListInput extends DirectoryRequestOptions {
     query?: string;
     sort?: "newest" | "price-low" | "price-high" | "name";
     creator?: string;
+    network?: NetworkId | string;
+    /** @deprecated Use `network` with a CAIP-2 identifier. */
     chain?: number | string;
     framework?: string;
     cloneable?: boolean;
@@ -30,7 +33,15 @@ export interface DirectoryAgentListInput extends DirectoryRequestOptions {
 }
 
 export class DirectoryAgentsResource {
-    constructor(private readonly client: HttpClient) { }
+    constructor(
+        private readonly client: HttpClient,
+        private readonly apiClient: HttpClient = client,
+        private readonly baseUrl = "https://agents.compose.market",
+    ) { }
+
+    avatarUrl(walletAddress: string): string {
+        return `${this.baseUrl}/agent/${encodeURIComponent(walletAddress)}/avatar`;
+    }
 
     list(input: DirectoryAgentListInput = {}, options: DirectoryRequestOptions = {}): APIPromise<DirectoryAgentListResponse> {
         return this.client.request<DirectoryAgentListResponse>({
