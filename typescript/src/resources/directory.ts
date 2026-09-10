@@ -53,7 +53,7 @@ export class DirectoryAgentsResource {
                 q: input.q || input.query,
                 sort: input.sort,
                 creator: input.creator,
-                chain: input.chain,
+                network: input.network ?? (input.chain !== undefined ? `eip155:${input.chain}` : undefined),
                 framework: input.framework,
                 cloneable: typeof input.cloneable === "boolean" ? String(input.cloneable) : undefined,
                 skill: input.skill,
