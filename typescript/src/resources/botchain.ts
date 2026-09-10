@@ -81,4 +81,37 @@ export class BotchainResource {
             doNotRetry: true,
         });
     }
+
+    /**
+     * Relay the admin-signed session approval UserOperation. The merchant
+     * wallet pays the submission transaction (topping up the account's
+     * EntryPoint gas escrow in the same transaction when needed).
+     */
+    submitSessionApproval(
+        input: BotchainSubmitSessionApprovalInput,
+        options: BotchainRequestOptions = {},
+    ): APIPromise<BotchainSubmitSessionApprovalResponse> {
+        const owner = evmAddress(input.owner, "owner");
+        const account = evmAddress(input.account, "account");
+        const sender = evmAddress(input.userOperation.sender, "userOperation.sender");
+        if (sender !== account) {
+            throw new BadRequestError({ message: "userOperation.sender must match account" });
+        }
+        const userOperation = {
+            ...input.userOperation,
+            sender,
+            initCode: hexBytes(input.userOperation.initCode, "userOperation.initCode"),
+            callData: hexBytes(input.userOperation.callData, "userOperation.callData"),
+            paymasterAndData: hexBytes(input.userOperation.paymasterAndData, "userOperation.paymasterAndData"),
+            signature: hexBytes(input.userOperation.signature, "userOperation.signature"),
+        };
+        return this.client.request<BotchainSubmitSessionApprovalResponse>({
+            method: "POST",
+            path: "/api/botchain/session/submit",
+            body: { owner, account, userOperation },
+            signal: options.signal,
+            timeoutMs: options.timeoutMs ?? 120_000,
+            doNotRetry: true,
+        });
+    }
 }
