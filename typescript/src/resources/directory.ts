@@ -93,7 +93,7 @@ export class DirectoryAgentsResource {
     }
 
     agentverse(input: AgentverseQuery = {}, options: DirectoryRequestOptions = {}): APIPromise<AgentverseResponse> {
-        return this.client.request<AgentverseResponse>({
+        return this.apiClient.request<AgentverseResponse>({
             method: "GET",
             path: "/api/agentverse/agents",
             query: {
