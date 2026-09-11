@@ -1,6 +1,6 @@
 import type { APIPromise, HttpClient } from "../http.js";
 import type { NetworkId } from "../chains/index.js";
-import { BadRequestError } from "../errors.js";
+import { resolveUserAddress, walletHeaders } from "./shared.js";
 import type {
     LocalDeploymentRegisterInput,
     LocalDeploymentRegisterResponse,
@@ -61,13 +61,13 @@ export class LocalLinkResource {
 
     create(input: LocalLinkCreateInput, options: LocalRequestOptions = {}): APIPromise<LocalLinkCreateResponse> {
         const wallet = this.ctx.getWalletMaybe();
-        const userAddress = user(input, wallet);
+        const userAddress = resolveUserAddress(input, wallet.address);
         const network = chain(input, wallet);
         return this.client.request<LocalLinkCreateResponse>({
             method: "POST",
             path: "/api/local/link-token",
             body: { ...input, userAddress, network },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
+            headers: walletHeaders(this.ctx, userAddress, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
