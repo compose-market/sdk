@@ -138,8 +138,13 @@ export class DirectoryResource {
     readonly agents: DirectoryAgentsResource;
     readonly workflows: DirectoryWorkflowsResource;
 
-    constructor(client: HttpClient) {
-        this.agents = new DirectoryAgentsResource(client);
-        this.workflows = new DirectoryWorkflowsResource(client);
+    constructor(
+        agentsClient: HttpClient,
+        workflowsClient: HttpClient = agentsClient,
+        apiClient: HttpClient = agentsClient,
+        agentsBaseUrl = "https://agents.compose.market",
+    ) {
+        this.agents = new DirectoryAgentsResource(agentsClient, apiClient, agentsBaseUrl);
+        this.workflows = new DirectoryWorkflowsResource(workflowsClient);
     }
 }
