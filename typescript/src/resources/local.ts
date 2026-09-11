@@ -92,13 +92,13 @@ export class LocalDeploymentsResource {
 
     register(input: LocalDeploymentRegisterInput, options: LocalRequestOptions = {}): APIPromise<LocalDeploymentRegisterResponse> {
         const wallet = this.ctx.getWalletMaybe();
-        const userAddress = user(input, wallet);
+        const userAddress = resolveUserAddress(input, wallet.address);
         const network = chain(input, wallet);
         return this.client.request<LocalDeploymentRegisterResponse>({
             method: "POST",
             path: "/api/local/deployments/register",
             body: { ...input, userAddress, network },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
+            headers: walletHeaders(this.ctx, userAddress, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
