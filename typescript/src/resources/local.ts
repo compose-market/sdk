@@ -157,7 +157,7 @@ export class LocalSynapseResource {
             method: "POST",
             path: "/api/local/synapse/session",
             body: input,
-            headers: headers(this.ctx, wallet, wallet.network ?? undefined),
+            headers: walletHeaders(this.ctx, undefined, wallet.network ?? undefined),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
