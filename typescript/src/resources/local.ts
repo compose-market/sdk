@@ -128,7 +128,7 @@ export class LocalNetworkResource {
 
     peers(input: LocalNetworkPeersInput = {}, options: LocalRequestOptions = {}): APIPromise<LocalNetworkPeersResponse> {
         const wallet = this.ctx.getWalletMaybe();
-        const userAddress = user(input, wallet);
+        const userAddress = resolveUserAddress(input, wallet.address);
         const network = chain(input, wallet);
         return this.client.request<LocalNetworkPeersResponse>({
             method: "GET",
@@ -138,7 +138,7 @@ export class LocalNetworkResource {
                 network,
                 agentWallet: input.agentWallet,
             },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
+            headers: walletHeaders(this.ctx, userAddress, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
