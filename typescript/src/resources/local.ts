@@ -114,13 +114,13 @@ export class LocalNetworkResource {
 
     upsert(input: LocalNetworkUpsertInput, options: LocalRequestOptions = {}): APIPromise<LocalNetworkUpsertResponse> {
         const wallet = this.ctx.getWalletMaybe();
-        const userAddress = user(input, wallet);
+        const userAddress = resolveUserAddress(input, wallet.address);
         const network = chain(input, wallet);
         return this.client.request<LocalNetworkUpsertResponse>({
             method: "POST",
             path: "/api/local/network/peers/upsert",
             body: { ...input, userAddress, network },
-            headers: headers(this.ctx, { ...wallet, address: userAddress }, network),
+            headers: walletHeaders(this.ctx, userAddress, network),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
