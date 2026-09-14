@@ -1,6 +1,7 @@
 import type { APIPromise, HttpClient } from "../http.js";
 import type { NetworkId } from "../chains/index.js";
 import { BadRequestError } from "../errors.js";
+import { resolveUserAddress, walletHeaders } from "./shared.js";
 import type {
     PermissionGrantInput,
     PermissionListInput,
@@ -50,13 +51,13 @@ export class PermissionsResource {
     ) { }
 
     list(input: PermissionListInput, options: Options = {}): APIPromise<PermissionListResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<PermissionListResponse>({
             method: "GET",
             path: "/permissions",
             query: { userAddress, agentWallet },
-            headers: headers(this.ctx, userAddress),
+            headers: walletHeaders(this.ctx, userAddress),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
         });
