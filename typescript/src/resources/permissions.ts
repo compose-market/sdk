@@ -64,13 +64,13 @@ export class PermissionsResource {
     }
 
     grant(input: PermissionGrantInput, options: Options = {}): APIPromise<PermissionWriteResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<PermissionWriteResponse>({
             method: "POST",
             path: "/permissions",
             body: { ...input, userAddress, agentWallet },
-            headers: headers(this.ctx, userAddress),
+            headers: walletHeaders(this.ctx, userAddress),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
