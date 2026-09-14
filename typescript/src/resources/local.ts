@@ -33,24 +33,8 @@ interface LocalRequestOptions {
     timeoutMs?: number;
 }
 
-function user(input: { userAddress?: string }, wallet: Wallet): string {
-    const resolved = input.userAddress ?? wallet.address;
-    if (!resolved) {
-        throw new BadRequestError({ message: "userAddress is required. Attach a wallet or pass userAddress." });
-    }
-    return resolved;
-}
-
 function chain(input: { network?: NetworkId }, wallet: Wallet): NetworkId | undefined {
     return input.network ?? wallet.network ?? undefined;
-}
-
-function headers(ctx: LocalContext, wallet: Wallet, network?: NetworkId) {
-    return {
-        key: ctx.getTokenMaybe() ?? undefined,
-        userAddress: wallet.address ?? undefined,
-        network,
-    };
 }
 
 export class LocalLinkResource {
@@ -177,7 +161,7 @@ export class LocalFilecoinResource {
             method: "POST",
             path: "/api/local/filecoin-pin/session",
             body: input,
-            headers: headers(this.ctx, wallet, wallet.network ?? undefined),
+            headers: walletHeaders(this.ctx, undefined, wallet.network ?? undefined),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
