@@ -15,7 +15,7 @@
  */
 
 import type { EventBus } from "../events.js";
-import type { HttpClient } from "../http.js";
+import { isEvmAddress, type HttpClient } from "../http.js";
 import type { NetworkId } from "../chains/index.js";
 import type {
     Alert,
@@ -130,7 +130,10 @@ export class SessionEventsResource {
     }
 
     private key(opts: SessionEventsOptions): string {
-        return `${opts.userAddress.toLowerCase()}:${opts.network}`;
+        const normalized = isEvmAddress(opts.userAddress)
+            ? opts.userAddress.toLowerCase()
+            : opts.userAddress.trim();
+        return `${normalized}:${opts.network}`;
     }
 
     private start(key: string, opts: SessionEventsOptions): Hub {
