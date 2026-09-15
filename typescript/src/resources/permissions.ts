@@ -20,28 +20,11 @@ interface Options {
     timeoutMs?: number;
 }
 
-function user(input: { userAddress?: string }, fallback: string | null): string {
-    const resolved = input.userAddress ?? fallback;
-    if (!resolved) {
-        throw new BadRequestError({ message: "userAddress is required. Attach a wallet or pass userAddress." });
-    }
-    return resolved;
-}
-
 function agent(input: { agentWallet?: string }): string {
     if (!input.agentWallet) {
         throw new BadRequestError({ message: "agentWallet is required." });
     }
     return input.agentWallet;
-}
-
-function headers(ctx: Context, userAddress: string) {
-    const wallet = ctx.getWalletMaybe();
-    return {
-        key: ctx.getTokenMaybe() ?? undefined,
-        userAddress,
-        network: wallet.network ?? undefined,
-    };
 }
 
 export class PermissionsResource {
@@ -78,13 +61,13 @@ export class PermissionsResource {
     }
 
     revoke(input: PermissionRevokeInput, options: Options = {}): APIPromise<PermissionWriteResponse> {
-        const userAddress = user(input, this.ctx.getWalletMaybe().address);
+        const userAddress = resolveUserAddress(input, this.ctx.getWalletMaybe().address);
         const agentWallet = agent(input);
         return this.client.request<PermissionWriteResponse>({
             method: "DELETE",
             path: "/permissions",
             body: { ...input, userAddress, agentWallet },
-            headers: headers(this.ctx, userAddress),
+            headers: walletHeaders(this.ctx, userAddress),
             signal: options.signal,
             timeoutMs: options.timeoutMs,
             doNotRetry: true,
