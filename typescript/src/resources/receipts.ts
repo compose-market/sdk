@@ -5,11 +5,14 @@ import type { ListResponse } from "../types/index.js";
 
 interface ReceiptsContext {
     getWalletMaybe(): { address: string | null; network: NetworkId | null };
+    getTokenMaybe?: () => string | null;
 }
 
 export interface ReceiptListOptions {
     network?: NetworkId;
     limit?: number;
+    rootRunId?: string;
+    executionRunId?: string;
     signal?: AbortSignal;
     timeoutMs?: number;
 }
@@ -48,8 +51,11 @@ export class Receipts {
             query: {
                 network,
                 limit: normalizeLimit(input.limit),
+                ...(input.rootRunId ? { rootRunId: input.rootRunId } : {}),
+                ...(input.executionRunId ? { executionRunId: input.executionRunId } : {}),
             },
             headers: {
+                key: this.ctx.getTokenMaybe?.() ?? undefined,
                 userAddress: wallet.address,
                 network: network ?? undefined,
             },
