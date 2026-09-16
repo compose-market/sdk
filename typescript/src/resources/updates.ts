@@ -9,6 +9,14 @@ import type {
     InvalidationReason,
 } from "../types/index.js";
 
+function isValidWalletAddress(value: string): boolean {
+    if (/^(?:0x[a-fA-F0-9]{40}|0s[a-fA-F0-9]{40}|0u[0123456789abcdefghjkmnpqrstvwxyz]{51}[0g]|[1-9A-HJ-NP-Za-km-z]{32,64})$/u.test(value)) {
+        return true;
+    }
+    if (value.length < 2 || value.length > 64) return false;
+    return /^[0-9a-f]{64}$/u.test(value) || /^(([a-z\d]+[-_])*[a-z\d]+\.)+([a-z\d]+[-_])*[a-z\d]+$/u.test(value);
+}
+
 const WALLET_ADDRESS = /^(?:0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
 const REASONS = new Set<InvalidationReason>([
     "created",
