@@ -178,6 +178,7 @@ export class SessionEventsResource {
                 sink.waiter = null;
                 waiter.resolve({ done: false, value: event });
             } else {
+                if (sink.queue.length >= 256) sink.queue.shift();
                 sink.queue.push(event);
             }
         }
