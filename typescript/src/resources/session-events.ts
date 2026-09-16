@@ -305,6 +305,12 @@ export class SessionEventsResource {
                 });
             } catch (err) {
                 if (opts.signal?.aborted) return;
+                const status = err && typeof err === "object" && "status" in err && typeof (err as { status?: unknown }).status === "number"
+                    ? (err as { status: number }).status
+                    : undefined;
+                if (status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429) {
+                    throw err;
+                }
                 attempt += 1;
                 const delay = Math.min(500 * (2 ** (attempt - 1)), reconnectMaxDelayMs);
                 await wait(delay, opts.signal);
