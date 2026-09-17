@@ -4,6 +4,38 @@ import { BadRequestError } from "../errors.js";
 export interface WalletPairRecord {
     evmAddress: string;
     svmAddress: string;
+    consentedAt?: string | null;
+    consentVersion?: string | null;
+    consentSignature?: string | null;
+    consentMessage?: string | null;
+    consentMetadata?: Record<string, unknown> | null;
+}
+
+export interface UserConsentRecord {
+    evmAddress: string;
+    svmAddress: string;
+    policyVersion: string;
+    signature: string;
+    message: string;
+    metadata?: Record<string, unknown>;
+    signedAt: string;
+}
+
+export interface RecordConsentInput {
+    address: string;
+    svmAddress?: string;
+    disclaimerType?: string;
+    policyVersion?: string;
+    signature: string;
+    message: string;
+    metadata?: Record<string, unknown>;
+}
+
+export interface ConsentStatusResult {
+    consented: boolean;
+    evmAddress?: string | null;
+    svmAddress?: string | null;
+    record: UserConsentRecord | null;
 }
 
 function pair(value: unknown): WalletPairRecord {
