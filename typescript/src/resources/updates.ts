@@ -16,8 +16,6 @@ function isValidWalletAddress(value: string): boolean {
     if (value.length < 2 || value.length > 64) return false;
     return /^[0-9a-f]{64}$/u.test(value) || /^(([a-z\d]+[-_])*[a-z\d]+\.)+([a-z\d]+[-_])*[a-z\d]+$/u.test(value);
 }
-
-const WALLET_ADDRESS = /^(?:0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
 const REASONS = new Set<InvalidationReason>([
     "created",
     "revoked",
@@ -125,7 +123,7 @@ export class EventsResource {
 
     subscribe(options: EventsOptions): AsyncIterable<Event> {
         const userAddress = typeof options?.userAddress === "string" ? options.userAddress.trim() : "";
-        if (!WALLET_ADDRESS.test(userAddress)) {
+        if (!isValidWalletAddress(userAddress)) {
             throw new BadRequestError({ message: "domain subscription requires userAddress" });
         }
         const normalized = userAddress.startsWith("0x") ? userAddress.toLowerCase() : userAddress;
