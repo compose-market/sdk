@@ -46,7 +46,18 @@ function pair(value: unknown): WalletPairRecord {
     if (typeof record.evmAddress !== "string" || typeof record.svmAddress !== "string") {
         throw new BadRequestError({ message: "User pair response is invalid" });
     }
-    return { evmAddress: record.evmAddress, svmAddress: record.svmAddress };
+    const result: WalletPairRecord = {
+        evmAddress: record.evmAddress,
+        svmAddress: record.svmAddress,
+    };
+    if (typeof record.consentedAt === "string") result.consentedAt = record.consentedAt;
+    if (typeof record.consentVersion === "string") result.consentVersion = record.consentVersion;
+    if (typeof record.consentSignature === "string") result.consentSignature = record.consentSignature;
+    if (typeof record.consentMessage === "string") result.consentMessage = record.consentMessage;
+    if (record.consentMetadata && typeof record.consentMetadata === "object") {
+        result.consentMetadata = record.consentMetadata as Record<string, unknown>;
+    }
+    return result;
 }
 
 export class UserResource {
