@@ -99,4 +99,30 @@ export class UserResource {
         });
         return pair(response);
     }
+
+    async recordConsent(input: RecordConsentInput): Promise<UserConsentRecord> {
+        if (!input || typeof input.address !== "string" || !input.signature || !input.message) {
+            throw new BadRequestError({ message: "address, signature, and message are required" });
+        }
+        const response = await this.client.request<unknown>({
+            method: "POST",
+            path: "/api/user/consent",
+            body: {
+                address: input.address,
+                svmAddress: input.svmAddress,
+                disclaimerType: input.disclaimerType,
+                policyVersion: input.policyVersion,
+                signature: input.signature,
+                message: input.message,
+                metadata: input.metadata,
+            },
+            stripDefaultHeaders: [
+                "authorization",
+                "payment-signature",
+                "x-network-id",
+                "x-session-user-address",
+            ],
+        });
+        return response as UserConsentRecord;
+    }
 }
