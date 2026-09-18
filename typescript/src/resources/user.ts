@@ -125,4 +125,28 @@ export class UserResource {
         });
         return response as UserConsentRecord;
     }
+
+    async getConsent(
+        address: string,
+        options?: { disclaimerType?: string; policyVersion?: string },
+    ): Promise<ConsentStatusResult> {
+        const lookup = typeof address === "string" ? address.trim() : "";
+        if (!lookup) throw new BadRequestError({ message: "address is required" });
+        const params = new URLSearchParams();
+        if (options?.disclaimerType) params.set("type", options.disclaimerType);
+        if (options?.policyVersion) params.set("version", options.policyVersion);
+        const queryString = params.toString() ? `?${params.toString()}` : "";
+
+        const response = await this.client.request<unknown>({
+            method: "GET",
+            path: `/api/user/consent/${encodeURIComponent(lookup)}${queryString}`,
+            stripDefaultHeaders: [
+                "authorization",
+                "payment-signature",
+                "x-network-id",
+                "x-session-user-address",
+            ],
+        });
+        return response as ConsentStatusResult;
+    }
 }
