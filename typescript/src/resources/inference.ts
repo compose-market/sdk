@@ -13,6 +13,7 @@ import type {
 import { AuthenticationError, BadRequestError, Error, PaymentRequiredError } from "../errors.js";
 import { streamEvents, type RunEvent, type StreamResult } from "@compose-market/core/sse/stream";
 import { encodePaymentSignature } from "./x402.js";
+import { mergeSignals } from "./shared.js";
 import {
     instrumentBillableResponse,
     type InferenceContext,
@@ -42,6 +43,8 @@ export interface CallOptions {
     userAddress?: string;
     /** Override the chain id for this call. */
     network?: NetworkId;
+    /** Extra protocol headers (for example `x-plan-approval`). */
+    headers?: Record<string, string | undefined>;
 }
 
 /**
@@ -91,6 +94,7 @@ export function buildCallHeaders(
         x402MaxAmountWei: options?.x402MaxAmountWei,
         idempotencyKey: options?.idempotencyKey,
         runId: options?.runId,
+        extra: options?.headers,
     };
 }
 
