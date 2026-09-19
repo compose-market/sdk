@@ -1,6 +1,6 @@
 import type { APIPromise, HttpClient } from "../http.js";
 import type { NetworkId } from "../chains/index.js";
-import { x402Client } from "@x402/core/client";
+import { x402Client, type SpendControls } from "@x402/core/client";
 import { ExactEvmScheme, toClientEvmSigner, type ClientEvmSigner } from "@x402/evm";
 import { UptoEvmScheme } from "@x402/evm/upto/client";
 import { BatchSettlementEvmScheme } from "@x402/evm/batch-settlement/client";
@@ -66,14 +66,24 @@ export function encodePaymentSignature(value: string | PaymentPayload): string {
 
 export function createX402EvmSigner(
     signer: ClientEvmSigner,
-    options: { rpcUrl?: string; schemes?: Array<"batch-settlement" | "upto" | "exact"> } = {},
+    options: {
+        rpcUrl?: string;
+        schemes?: Array<"batch-settlement" | "upto" | "exact">;
+        spendControls?: SpendControls | false;
+        channelSalt?: `0x${string}`;
+    } = {},
 ): X402PaymentSigner {
     const schemes = options.schemes ?? ["batch-settlement", "upto", "exact"];
     const client = new x402Client();
-    const schemeOptions = options.rpcUrl ? { rpcUrl: options.rpcUrl } : undefined;
+    client.setSpendControls(options.spendControls ?? false);
+    const schemeOptions = {
+        ...(options.rpcUrl ? { rpcUrl: options.rpcUrl } : {}),
+        ...(options.channelSalt ? { salt: options.channelSalt } : {}),
+    };
+    const hasSchemeOptions = Object.keys(schemeOptions).length > 0;
 
     if (schemes.includes("batch-settlement")) {
-        client.register("eip155:*", new BatchSettlementEvmScheme(signer, schemeOptions));
+        client.register("eip155:*", new BatchSettlementEvmScheme(signer, hasSchemeOptions ? schemeOptions : undefined));
     }
     if (schemes.includes("upto")) {
         client.register("eip155:*", new UptoEvmScheme(signer, schemeOptions));
