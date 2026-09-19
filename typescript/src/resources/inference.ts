@@ -292,22 +292,6 @@ function emitStreamingEvents(
 // (budget.ts is a pure leaf, so we just import it directly).
 import * as budgetExtractor from "@compose-market/core/sse/budget";
 
-function mergeSignals(a: AbortSignal | undefined, b: AbortSignal): { signal: AbortSignal; cleanup: () => void } {
-    if (!a) return { signal: b, cleanup: () => { } };
-    const c = new AbortController();
-    const forward = () => c.abort();
-    if (a.aborted || b.aborted) c.abort();
-    a.addEventListener("abort", forward, { once: true });
-    b.addEventListener("abort", forward, { once: true });
-    return {
-        signal: c.signal,
-        cleanup: () => {
-            a.removeEventListener("abort", forward);
-            b.removeEventListener("abort", forward);
-        },
-    };
-}
-
 function cleanse<T extends Record<string, unknown>>(params: T): T {
     const { provider: _provider, ...body } = params;
     return body as T;
@@ -405,10 +389,16 @@ async function* streamResponses(
     params: ResponsesCreateParams,
     options: CallOptions | undefined,
 ): AsyncGenerator<RunEvent, StreamResult, void> {
-    const timeoutController = new AbortController();
-    const timeoutMs = options?.timeoutMs ?? 10 * 60 * 1000;
-    const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
-    const requestSignal = mergeSignals(options?.signal, timeoutController.signal);
+    const explicitTimeoutMs = typeof options?.timeoutMs === "number" && Number.isFinite(options.timeoutMs) && options.timeoutMs > 0
+        ? options.timeoutMs
+        : undefined;
+    const timeoutController = explicitTimeoutMs !== undefined ? new AbortController() : undefined;
+    const timer = timeoutController && explicitTimeoutMs !== undefined
+        ? setTimeout(() => timeoutController.abort(), explicitTimeoutMs)
+        : undefined;
+    const requestSignal = timeoutController
+        ? mergeSignals(options?.signal, timeoutController.signal)
+        : { signal: options?.signal, cleanup: () => {} };
 
     let response: Response;
     try {
@@ -418,20 +408,20 @@ async function* streamResponses(
             body: { ...cleanse(params), stream: true },
             headers: buildCallHeaders(options, ctx.getWalletMaybe(), ctx.getTokenMaybe()),
             signal: requestSignal.signal,
-            timeoutMs,
+            timeoutMs: explicitTimeoutMs ?? Number.POSITIVE_INFINITY,
             expectStream: true,
         }, options);
     } catch (fetchError) {
         requestSignal.cleanup();
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         throw fetchError;
     }
 
-    if (!response.body) {
-        throw new Error({ code: "upstream_error", message: "Streaming response had no body" });
-    }
-
     try {
+        if (!response.body) {
+            throw new Error({ code: "upstream_error", message: "Streaming response had no body" });
+        }
+
         const requestId = response.headers.get("x-request-id") ?? response.headers.get("X-Request-Id");
         const streamOptions = {
             ...(options?.runId ? { runId: options.runId, rootId: options.runId } : {}),
@@ -442,7 +432,7 @@ async function* streamResponses(
         emitStreamingEvents(ctx, response, result.receipt ?? null, requestId);
         return result;
     } finally {
-        clearTimeout(timer);
+        if (timer !== undefined) clearTimeout(timer);
         requestSignal.cleanup();
         try { response.body?.cancel(); } catch { /* best-effort */ }
     }
