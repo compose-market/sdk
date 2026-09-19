@@ -170,6 +170,13 @@ export class KeysResource {
         return this.getActive(input);
     }
 
+    /**
+     * Alias for `keys.refresh()`. Refetches active session metadata from `/api/session`.
+     */
+    async refetch(input: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
+        return this.getActive(input);
+    }
+
     async list(input: KeyListParams): Promise<KeyRecord[]> {
         const userAddress = input?.userAddress;
         if (!userAddress) {
