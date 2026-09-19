@@ -162,6 +162,14 @@ export class KeysResource {
         return response;
     }
 
+    /**
+     * Refreshes active session metadata from `/api/session` and automatically
+     * updates the internal session token stored in the SDK.
+     */
+    async refresh(input: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
+        return this.getActive(input);
+    }
+
     async list(input: KeyListParams): Promise<KeyRecord[]> {
         const userAddress = input?.userAddress;
         if (!userAddress) {
