@@ -66,3 +66,52 @@ export interface X402PaymentContext {
     settled: boolean;
     mode: "x402" | "session";
 }
+
+function base64UrlEncode(value: string): string {
+    if (typeof Buffer !== "undefined") {
+        return Buffer.from(value, "utf-8").toString("base64")
+            .replace(/\+/g, "-")
+            .replace(/\//g, "_")
+            .replace(/=+$/, "");
+    }
+    const bytes = new TextEncoder().encode(value);
+    let binary = "";
+    for (const byte of bytes) binary += String.fromCharCode(byte);
+    return globalThis.btoa(binary)
+        .replace(/\+/g, "-")
+        .replace(/\//g, "_")
+        .replace(/=+$/, "");
+}
+
+function calculateTotalAtomicAmount(pricing: X402ServerPricing): {
+    sellerAmountWei: string;
+    platformFeeWei: string;
+    totalAmountWei: string;
+} {
+    let sellerWei = 0n;
+    if (pricing.amountWei) {
+        sellerWei = BigInt(pricing.amountWei);
+    } else if (typeof pricing.amountUsd === "number") {
+        sellerWei = BigInt(Math.round(pricing.amountUsd * Number(USDC_DECIMALS_SCALE)));
+    } else if (pricing.meter?.lineItems?.length) {
+        let totalMicro = 0n;
+        for (const item of pricing.meter.lineItems) {
+            const itemMicro = BigInt(Math.round(item.quantity * item.unitPriceUsd * Number(USDC_DECIMALS_SCALE)));
+            totalMicro += itemMicro;
+        }
+        sellerWei = totalMicro;
+    }
+
+    if (sellerWei <= 0n) {
+        return { sellerAmountWei: "0", platformFeeWei: "0", totalAmountWei: "0" };
+    }
+
+    const platformFee = (sellerWei * PLATFORM_FEE_BASIS_POINTS + 9999n) / 10000n;
+    const total = sellerWei + platformFee;
+
+    return {
+        sellerAmountWei: sellerWei.toString(),
+        platformFeeWei: platformFee.toString(),
+        totalAmountWei: total.toString(),
+    };
+}
