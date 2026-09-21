@@ -99,7 +99,12 @@ export function createX402EvmSigner(
 }
 
 export function createPrivateKeyX402EvmSigner(
-    input: { privateKey: string; rpcUrl?: string; schemes?: Array<"batch-settlement" | "upto" | "exact"> },
+    input: {
+        privateKey: string;
+        rpcUrl?: string;
+        schemes?: Array<"batch-settlement" | "upto" | "exact">;
+        spendControls?: SpendControls | false;
+    },
 ): X402PaymentSigner {
     return createPrivateKeyX402EvmWallet(input).x402Signer;
 }
