@@ -1,6 +1,7 @@
 import type { APIPromise, HttpClient } from "../http.js";
 import type { NetworkId } from "../chains/index.js";
 import { x402Client, type SpendControls } from "@x402/core/client";
+export type { SpendControls } from "@x402/core/client";
 import { ExactEvmScheme, toClientEvmSigner, type ClientEvmSigner } from "@x402/evm";
 import { UptoEvmScheme } from "@x402/evm/upto/client";
 import { BatchSettlementEvmScheme } from "@x402/evm/batch-settlement/client";
@@ -110,7 +111,13 @@ export function createPrivateKeyX402EvmSigner(
 }
 
 export function createPrivateKeyX402EvmWallet(
-    input: { privateKey: string; rpcUrl?: string; schemes?: Array<"batch-settlement" | "upto" | "exact"> },
+    input: {
+        privateKey: string;
+        rpcUrl?: string;
+        schemes?: Array<"batch-settlement" | "upto" | "exact">;
+        spendControls?: SpendControls | false;
+        channelSalt?: `0x${string}`;
+    },
 ): { address: `0x${string}`; x402Signer: X402PaymentSigner } {
     const privateKey = input.privateKey.startsWith("0x") ? input.privateKey : `0x${input.privateKey}`;
     const account = privateKeyToAccount(privateKey as Hex);
@@ -123,6 +130,8 @@ export function createPrivateKeyX402EvmWallet(
         x402Signer: createX402EvmSigner(signer, {
             rpcUrl: input.rpcUrl,
             schemes: input.schemes,
+            spendControls: input.spendControls,
+            ...(input.channelSalt ? { channelSalt: input.channelSalt } : {}),
         }),
     };
 }
