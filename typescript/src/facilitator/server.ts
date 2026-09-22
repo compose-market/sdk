@@ -115,3 +115,66 @@ function calculateTotalAtomicAmount(pricing: X402ServerPricing): {
         totalAmountWei: total.toString(),
     };
 }
+
+function resolveNetwork(explicit?: string, configured?: string): string {
+    const picked = (explicit || configured || "").trim();
+    if (!picked) {
+        throw new Error("network is required (pass options.network or x-network-id / accepted.network)");
+    }
+    return picked;
+}
+
+/**
+ * Builds a spec-compliant x402 v2 PaymentRequired challenge object.
+ */
+export async function buildPaymentRequired(
+    options: X402ServerOptions,
+    context: {
+        resource: string;
+        request?: unknown;
+        network?: string;
+        asset?: string;
+    },
+): Promise<{ paymentRequired: PaymentRequired; headerValue: string }> {
+    const resolvedPricing = typeof options.pricing === "function"
+        ? await options.pricing(context.request)
+        : options.pricing;
+
+    const { totalAmountWei } = calculateTotalAtomicAmount(resolvedPricing);
+    const network = resolveNetwork(context.network, options.network);
+    const maxTimeoutSeconds = options.timeoutSeconds ?? 300;
+    const asset = (context.asset || options.asset || "").trim();
+
+    const extra: Record<string, unknown> = {
+        ...(options.extensions || {}),
+    };
+
+    if (resolvedPricing.meter) {
+        extra.metering = resolvedPricing.meter;
+    }
+
+    const requirement: PaymentRequirements = {
+        scheme: "exact",
+        network,
+        amount: totalAmountWei,
+        asset,
+        payTo: options.payTo,
+        maxTimeoutSeconds,
+        ...(Object.keys(extra).length > 0 ? { extra } : {}),
+    };
+
+    const resourceObj: PaymentRequiredResource = {
+        url: options.resource || context.resource,
+        ...(options.description ? { description: options.description } : {}),
+        ...(options.mimeType ? { mimeType: options.mimeType } : { mimeType: "application/json" }),
+    };
+
+    const paymentRequired: PaymentRequired = {
+        x402Version: 2,
+        accepts: [requirement],
+        resource: resourceObj,
+    };
+
+    const headerValue = base64UrlEncode(JSON.stringify(paymentRequired));
+    return { paymentRequired, headerValue };
+}
