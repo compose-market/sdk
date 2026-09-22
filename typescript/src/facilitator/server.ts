@@ -223,3 +223,148 @@ function parsePaymentPayload(rawSignature: string): PaymentPayload {
         throw new Error(`Invalid x402 payment signature format: ${err instanceof Error ? err.message : String(err)}`);
     }
 }
+
+type PreparedPayment =
+    | {
+        ok: true;
+        paymentPayload: PaymentPayload;
+        requirements: PaymentRequirements;
+        verifyData: VerifyResponse;
+        context: X402PaymentContext;
+    }
+    | {
+        ok: false;
+        status: number;
+        body: unknown;
+        headers?: Record<string, string>;
+    };
+
+async function prepareAndVerify(
+    options: X402ServerOptions,
+    facilitatorUrl: string,
+    input: {
+        headers: Headers | Record<string, string | string[] | undefined>;
+        resource: string;
+        request: unknown;
+    },
+): Promise<PreparedPayment> {
+    const rawSignature = extractPaymentSignature(input.headers);
+    const headerNetwork = readHeader(input.headers, "x-network-id")?.trim() || undefined;
+
+    if (!rawSignature) {
+        try {
+            const { paymentRequired, headerValue } = await buildPaymentRequired(options, {
+                resource: input.resource,
+                request: input.request,
+                network: headerNetwork,
+            });
+            return {
+                ok: false,
+                status: 402,
+                body: paymentRequired,
+                headers: { "PAYMENT-REQUIRED": headerValue },
+            };
+        } catch (err) {
+            return {
+                ok: false,
+                status: 400,
+                body: {
+                    error: {
+                        code: "network_required",
+                        message: err instanceof Error ? err.message : "network is required",
+                    },
+                },
+            };
+        }
+    }
+
+    let paymentPayload: PaymentPayload;
+    try {
+        paymentPayload = parsePaymentPayload(rawSignature);
+    } catch (err) {
+        return {
+            ok: false,
+            status: 400,
+            body: {
+                error: {
+                    code: "invalid_payment_signature",
+                    message: err instanceof Error ? err.message : "Malformed payment signature",
+                },
+            },
+        };
+    }
+
+    const acceptedNetwork = paymentPayload.accepted?.network?.trim() || "";
+    if (!acceptedNetwork) {
+        return {
+            ok: false,
+            status: 400,
+            body: {
+                error: {
+                    code: "network_required",
+                    message: "Payment payload accepted.network is required",
+                },
+            },
+        };
+    }
+    if (options.network && acceptedNetwork !== options.network) {
+        return {
+            ok: false,
+            status: 402,
+            body: {
+                error: {
+                    code: "network_mismatch",
+                    message: `Payment network ${acceptedNetwork} does not match required network ${options.network}`,
+                },
+            },
+        };
+    }
+
+    const { paymentRequired } = await buildPaymentRequired(options, {
+        resource: input.resource,
+        request: input.request,
+        network: options.network || acceptedNetwork,
+        asset: options.asset || paymentPayload.accepted?.asset,
+    });
+    const requirements = paymentRequired.accepts[0];
+
+    const verifyRes = await fetch(`${facilitatorUrl}/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ x402Version: 2, paymentPayload, paymentRequirements: requirements }),
+    });
+
+    if (!verifyRes.ok) {
+        const errorBody = await verifyRes.json().catch(() => ({}));
+        return { ok: false, status: verifyRes.status, body: errorBody };
+    }
+
+    const verifyData = (await verifyRes.json()) as VerifyResponse;
+    if (!verifyData.isValid) {
+        return {
+            ok: false,
+            status: 402,
+            body: {
+                error: {
+                    code: verifyData.invalidReason || "invalid_payment",
+                    message: verifyData.invalidMessage || "Payment verification failed",
+                },
+            },
+        };
+    }
+
+    return {
+        ok: true,
+        paymentPayload,
+        requirements,
+        verifyData,
+        context: {
+            verified: true,
+            payer: verifyData.payer,
+            network: requirements.network,
+            amountWei: requirements.amount,
+            settled: false,
+            mode: "x402",
+        },
+    };
+}
