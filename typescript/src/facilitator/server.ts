@@ -178,3 +178,48 @@ export async function buildPaymentRequired(
     const headerValue = base64UrlEncode(JSON.stringify(paymentRequired));
     return { paymentRequired, headerValue };
 }
+
+function resolveFacilitatorUrl(customUrl?: string): string {
+    if (customUrl) return customUrl.replace(/\/+$/, "");
+    if (typeof process !== "undefined" && process.env?.COMPOSE_API_URL) {
+        return process.env.COMPOSE_API_URL.replace(/\/+$/, "");
+    }
+    return DEFAULT_FACILITATOR_URL;
+}
+
+function readHeader(
+    headers: Headers | Record<string, string | string[] | undefined>,
+    name: string,
+): string | null {
+    if (headers instanceof Headers) {
+        return headers.get(name);
+    }
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(headers)) {
+        if (key.toLowerCase() === target) {
+            return Array.isArray(value) ? (value[0] ?? null) : (value ?? null);
+        }
+    }
+    return null;
+}
+
+function extractPaymentSignature(headers: Headers | Record<string, string | string[] | undefined>): string | null {
+    const direct = readHeader(headers, "payment-signature");
+    if (direct) return direct;
+    const auth = readHeader(headers, "authorization");
+    if (auth && auth.toLowerCase().startsWith("x402 ")) {
+        return auth.slice(5).trim();
+    }
+    return null;
+}
+
+function parsePaymentPayload(rawSignature: string): PaymentPayload {
+    try {
+        if (rawSignature.startsWith("{")) {
+            return JSON.parse(rawSignature) as PaymentPayload;
+        }
+        return JSON.parse(decodeBase64Utf8(rawSignature)) as PaymentPayload;
+    } catch (err) {
+        throw new Error(`Invalid x402 payment signature format: ${err instanceof Error ? err.message : String(err)}`);
+    }
+}
