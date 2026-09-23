@@ -501,3 +501,59 @@ export function createX402Middleware(options: X402ServerOptions) {
         }
     };
 }
+
+/**
+ * Universal Web Fetch Request -> Response wrapper for x402 monetization.
+ * Verifies payment before invoking `handler` and settles strictly when
+ * `response.status < 400`.
+ */
+export function withX402(
+    handler: (req: Request, context?: { x402?: X402PaymentContext }) => Promise<Response>,
+    options: X402ServerOptions,
+): (req: Request) => Promise<Response> {
+    const facilitatorUrl = resolveFacilitatorUrl(options.facilitatorUrl);
+
+    return async function handleWithX402(req: Request): Promise<Response> {
+        const url = new URL(req.url);
+        const resource = options.resource || url.pathname;
+
+        const prepared = await prepareAndVerify(options, facilitatorUrl, {
+            headers: req.headers,
+            resource,
+            request: req,
+        });
+        if (!prepared.ok) {
+            return new Response(JSON.stringify(prepared.body), {
+                status: prepared.status,
+                headers: {
+                    "Content-Type": "application/json",
+                    ...(prepared.headers ?? {}),
+                },
+            });
+        }
+
+        const response = await handler(req, { x402: prepared.context });
+        if (response.status >= 400) {
+            return response;
+        }
+
+        const settled = await settleVerified(facilitatorUrl, prepared);
+        if (!settled.ok) {
+            return new Response(JSON.stringify(settled.body), {
+                status: settled.status,
+                headers: { "Content-Type": "application/json" },
+            });
+        }
+
+        const newHeaders = new Headers(response.headers);
+        for (const [k, v] of Object.entries(settled.headers)) {
+            newHeaders.set(k, v);
+        }
+
+        return new Response(response.body, {
+            status: response.status,
+            statusText: response.statusText,
+            headers: newHeaders,
+        });
+    };
+}
