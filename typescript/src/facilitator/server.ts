@@ -418,3 +418,86 @@ async function settleVerified(
     }
     return { ok: true, settleData, headers };
 }
+
+/**
+ * Creates Express / Connect compatible middleware to gate endpoints with x402.
+ * Verifies payment before invoking downstream handlers and settles strictly
+ * when the handler succeeds (`statusCode < 400`).
+ */
+export function createX402Middleware(options: X402ServerOptions) {
+    const facilitatorUrl = resolveFacilitatorUrl(options.facilitatorUrl);
+
+    return async function x402Middleware(
+        req: {
+            headers: Record<string, string | string[] | undefined>;
+            method?: string;
+            originalUrl?: string;
+            url?: string;
+            x402?: X402PaymentContext;
+        },
+        res: {
+            statusCode?: number;
+            status(code: number): typeof res;
+            setHeader(key: string, value: string): void;
+            json(data: unknown): unknown;
+            end(data?: unknown): unknown;
+            headersSent?: boolean;
+        },
+        next: (err?: unknown) => void,
+    ): Promise<void> {
+        const resource = options.resource || req.originalUrl || req.url || "/";
+        try {
+            const prepared = await prepareAndVerify(options, facilitatorUrl, {
+                headers: req.headers,
+                resource,
+                request: req,
+            });
+            if (!prepared.ok) {
+                for (const [k, v] of Object.entries(prepared.headers ?? {})) {
+                    res.setHeader(k, v);
+                }
+                res.status(prepared.status).json(prepared.body);
+                return;
+            }
+
+            req.x402 = prepared.context;
+
+            let trackedStatus = res.statusCode ?? 200;
+            let settledOrSkipped = false;
+            const origStatus = res.status.bind(res);
+            const origJson = res.json.bind(res);
+            const origEnd = res.end.bind(res);
+
+            res.status = (code: number) => {
+                trackedStatus = code;
+                res.statusCode = code;
+                return origStatus(code);
+            };
+
+            const finalizeWithSettlement = async (send: () => unknown): Promise<unknown> => {
+                if (settledOrSkipped) return send();
+                settledOrSkipped = true;
+                const code = res.statusCode ?? trackedStatus;
+                if (code >= 400) {
+                    return send();
+                }
+                const settled = await settleVerified(facilitatorUrl, prepared);
+                if (!settled.ok) {
+                    origStatus(settled.status);
+                    return origJson(settled.body);
+                }
+                for (const [k, v] of Object.entries(settled.headers)) {
+                    res.setHeader(k, v);
+                }
+                return send();
+            };
+
+            res.json = (data: unknown) => finalizeWithSettlement(() => origJson(data));
+            res.end = (data?: unknown) => finalizeWithSettlement(() => origEnd(data));
+
+            next();
+        } catch (err) {
+            next(err);
+        }
+    };
+}
