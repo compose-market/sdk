@@ -368,3 +368,53 @@ async function prepareAndVerify(
         },
     };
 }
+
+async function settleVerified(
+    facilitatorUrl: string,
+    prepared: Extract<PreparedPayment, { ok: true }>,
+): Promise<{ ok: true; settleData: SettleResponse; headers: Record<string, string> } | { ok: false; status: number; body: unknown }> {
+    const settleRes = await fetch(`${facilitatorUrl}/settle`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+            x402Version: 2,
+            paymentPayload: prepared.paymentPayload,
+            paymentRequirements: prepared.requirements,
+        }),
+    });
+
+    const settleData = settleRes.ok
+        ? (await settleRes.json()) as SettleResponse
+        : {
+            success: false,
+            errorReason: "settlement_failed",
+            errorMessage: `Facilitator settlement failed with status ${settleRes.status}`,
+        } satisfies SettleResponse;
+
+    if (!settleData.success) {
+        return {
+            ok: false,
+            status: 402,
+            body: {
+                error: {
+                    code: settleData.errorReason || "settlement_failed",
+                    message: settleData.errorMessage || "Payment settlement failed",
+                },
+            },
+        };
+    }
+
+    prepared.context.payer = settleData.payer || prepared.verifyData.payer;
+    prepared.context.network = settleData.network || prepared.requirements.network;
+    prepared.context.amountWei = settleData.amount || prepared.requirements.amount;
+    prepared.context.txHash = settleData.transaction;
+    prepared.context.settled = true;
+
+    const headers: Record<string, string> = {
+        "PAYMENT-RESPONSE": base64UrlEncode(JSON.stringify(settleData)),
+    };
+    if (settleData.transaction) {
+        headers["X-Transaction-Hash"] = settleData.transaction;
+    }
+    return { ok: true, settleData, headers };
+}
