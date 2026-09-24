@@ -306,7 +306,8 @@ function channelHeaders(headers: Record<string, string> | undefined): Record<str
 
 const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/u;
 const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/u;
-const NETWORK_ID_RE = /^(?:eip155:[1-9]\d*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$/u;
+
+const NETWORK_ID_RE = /^(?:eip155:[1-9]\d*|solana:[1-9A-HJ-NP-Za-km-z]{32,64}|near:(?:mainnet|testnet))$/u;
 
 function normalizeUserAddress(value: string): string {
     const trimmed = value.trim();
@@ -336,6 +337,12 @@ export class ComposeSDK {
 
     /** Resolved API base URL, trimmed of trailing slashes. */
     readonly baseUrl: string;
+    /** Resolved public Agents catalog base URL (`https://agents.compose.market`), trimmed of trailing slashes. */
+    readonly agentsUrl: string;
+    /** Resolved public Connectors catalog base URL (`https://connectors.compose.market`), trimmed of trailing slashes. */
+    readonly connectorsUrl: string;
+    /** Resolved runtime base URL (`https://runtime.compose.market`), trimmed of trailing slashes. */
+    readonly runtimeUrl: string;
     /** Resolved channels service URL, trimmed of trailing slashes. */
     readonly channelsUrl: string;
 
@@ -355,11 +362,14 @@ export class ComposeSDK {
     readonly dispenser: DispenserResource;
     readonly settlement: SettlementResource;
     readonly permissions: PermissionsResource;
+    readonly connectors: ConnectorsResource;
     readonly accounts: AccountsResource;
     readonly channels: Channels;
+    readonly notifications: Notifications;
     readonly receipts: Receipts;
     readonly analytics: Analytics;
     readonly svm: SvmResource;
+    readonly botchain: BotchainResource;
     readonly user: UserResource;
 
     readonly wallets: {
@@ -384,7 +394,7 @@ export class ComposeSDK {
     private userAddress: string | null;
     private network: NetworkId | null;
     private key: string | null;
-    private readonly x402Signer: X402PaymentSigner | null;
+    private x402Signer: X402PaymentSigner | null;
     private readonly rawFetch: FetchLike;
     private readonly userAgent: string;
 
@@ -392,6 +402,9 @@ export class ComposeSDK {
         this.userAddress = options.userAddress ? normalizeUserAddress(options.userAddress) : null;
         this.network = normalizeNetwork(options.network);
         this.baseUrl = normalizeBaseUrl(options.baseUrl);
+        this.agentsUrl = normalizeAgentsUrl(options.agentsUrl);
+        this.connectorsUrl = normalizeConnectorsUrl(options.connectorsUrl);
+        this.runtimeUrl = normalizeRuntimeUrl(options.runtimeUrl);
         this.channelsUrl = normalizeChannelsUrl(options.channelsUrl);
         this.tokenScope = options.tokenScope ?? DEFAULT_TOKEN_SCOPE;
         this.storage = resolveStorage(options.storage) ?? createMemoryStorage();
@@ -430,6 +443,33 @@ export class ComposeSDK {
             userAgent,
             logger: options.logger,
         });
+        const agentsHttp = new HttpClient({
+            baseUrl: this.agentsUrl,
+            fetch: this.rawFetch,
+            timeoutMs: options.timeoutMs ?? 60_000,
+            defaultHeaders: channelHeaders(options.defaultHeaders),
+            retry: { ...DEFAULT_RETRY, ...(options.retry ?? {}) },
+            userAgent,
+            logger: options.logger,
+        });
+        const connectorsHttp = new HttpClient({
+            baseUrl: this.connectorsUrl,
+            fetch: this.rawFetch,
+            timeoutMs: options.timeoutMs ?? 60_000,
+            defaultHeaders: channelHeaders(options.defaultHeaders),
+            retry: { ...DEFAULT_RETRY, ...(options.retry ?? {}) },
+            userAgent,
+            logger: options.logger,
+        });
+        const runtimeHttp = new HttpClient({
+            baseUrl: this.runtimeUrl,
+            fetch: this.rawFetch,
+            timeoutMs: options.timeoutMs ?? 60_000,
+            defaultHeaders: { ...(options.defaultHeaders ?? {}) },
+            retry: { ...DEFAULT_RETRY, ...(options.retry ?? {}) },
+            userAgent,
+            logger: options.logger,
+        });
         const channelHttp = new HttpClient({
             baseUrl: this.channelsUrl,
             fetch: this.rawFetch,
@@ -444,6 +484,7 @@ export class ComposeSDK {
             attach: (input) => {
                 this.userAddress = normalizeUserAddress(input.address);
                 this.network = normalizeNetwork(input.network);
+                if (input.signer) this.x402Signer = input.signer;
                 const stored = this.storage.getItem(
                     buildTokenStorageKey(this.tokenScope, this.userAddress, this.network!),
                 );
@@ -508,43 +549,47 @@ export class ComposeSDK {
             getWalletMaybe,
             getTokenMaybe: () => this.key,
         });
-        this.directory = new DirectoryResource(this.http);
+        this.directory = new DirectoryResource(agentsHttp, runtimeHttp, this.http, this.agentsUrl);
         this.system = new SystemResource(this.http);
         this.local = new LocalResource(this.http, {
             getWalletMaybe,
             getTokenMaybe: () => this.key,
         });
         this.dispenser = new DispenserResource(this.http, { getWalletMaybe });
-        this.settlement = new SettlementResource(this.http, {
-            getWalletMaybe,
-            getTokenMaybe: () => this.key,
-        });
         this.permissions = new PermissionsResource(this.http, {
             getWalletMaybe,
             getTokenMaybe: () => this.key,
         });
-        this.accounts = new AccountsResource(this.http, {
+        this.connectors = new ConnectorsResource(connectorsHttp, runtimeHttp, {
             getWalletMaybe,
             getTokenMaybe: () => this.key,
         });
         this.channels = new Channels(channelHttp, {
             getWalletMaybe,
         });
-        this.receipts = new Receipts(this.http, {
+        this.notifications = new Notifications(channelHttp, {
             getWalletMaybe,
         });
-        this.analytics = new Analytics(this.http);
+        this.receipts = new Receipts(this.http, {
+            getWalletMaybe,
+            getTokenMaybe: () => this.key,
+        });
+        this.analytics = new Analytics(this.http, {
+            getTokenMaybe: () => this.key,
+        });
         this.svm = new SvmResource(this.http);
+        this.botchain = new BotchainResource(this.http);
         this.user = new UserResource(this.http);
         this.session = new SessionEventsNamespace(
             new SessionEventsResource(this.http, this.events),
             getWalletMaybe,
+            this.keys,
         );
 
         const agentWorkflowContext = {
-            baseUrl: this.baseUrl,
+            baseUrl: this.runtimeUrl,
             fetch: this.rawFetch,
-            http: this.http,
+            http: runtimeHttp,
             getWalletMaybe,
             getTokenMaybe: () => this.key,
             getX402SignerMaybe: () => this.x402Signer,
@@ -553,7 +598,7 @@ export class ComposeSDK {
         };
         this.agent = new Agent(agentWorkflowContext);
         this.workflow = new WorkflowResource(agentWorkflowContext);
-        this.memory = new Memory(this.http, {
+        this.memory = new Memory(runtimeHttp, {
             getWalletMaybe,
             getTokenMaybe: () => this.key,
         });
