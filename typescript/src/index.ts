@@ -267,6 +267,18 @@ function normalizeBaseUrl(value: string | undefined): string {
     return (value || "https://api.compose.market").replace(/\/+$/, "");
 }
 
+function normalizeAgentsUrl(value: string | undefined): string {
+    return (value || "https://agents.compose.market").replace(/\/+$/, "");
+}
+
+function normalizeConnectorsUrl(value: string | undefined): string {
+    return (value || "https://connectors.compose.market").replace(/\/+$/, "");
+}
+
+function normalizeRuntimeUrl(value: string | undefined): string {
+    return (value || "https://runtime.compose.market").replace(/\/+$/, "");
+}
+
 function normalizeChannelsUrl(value: string | undefined): string {
     return (value || "https://services.compose.market").replace(/\/+$/, "");
 }
