@@ -44,6 +44,7 @@ import {
     extractPaymentRequired,
     HttpClient,
     normalizeAtomicAmount,
+    normalizeUserAddress,
     type FetchLike,
     type HttpClientOptions,
     type RetryPolicy,
@@ -62,15 +63,17 @@ import { DirectoryResource } from "./resources/directory.js";
 import { SystemResource } from "./resources/system.js";
 import { LocalResource } from "./resources/local.js";
 import { DispenserResource } from "./resources/dispenser.js";
-import { SettlementResource } from "./resources/settlement.js";
 import { PermissionsResource } from "./resources/permissions.js";
-import { AccountsResource } from "./resources/accounts.js";
+import { ConnectorsResource } from "./resources/connectors.js";
 import { Channels } from "./resources/channels.js";
+import { Notifications } from "./resources/notifications.js";
 import { Receipts } from "./resources/receipts.js";
 import { Analytics } from "./resources/analytics.js";
 import { SvmResource } from "./resources/svm.js";
+import { BotchainResource } from "./resources/botchain.js";
 import { UserResource } from "./resources/user.js";
 import { instrumentBillableResponse } from "./resources/instrumentation.js";
+import { mergeSignals } from "./resources/shared.js";
 import { encodePaymentSignature } from "./resources/x402.js";
 import { BadRequestError } from "./errors.js";
 import { createEventBus, type EventBus, type EventName, type EventListener } from "./events.js";
@@ -82,7 +85,7 @@ import {
     type Storage,
 } from "./storage.js";
 import { SDK_VERSION } from "./version.js";
-import type { X402PaymentSigner } from "./types/index.js";
+import type { X402PaymentSigner, ActiveSessionMetadata } from "./types/index.js";
 import type { CallOptions } from "./resources/inference.js";
 import type { NetworkId } from "./chains/index.js";
 
@@ -184,8 +187,14 @@ export { createMemoryStorage } from "./storage.js";
  * Constructor options for `ComposeSDK`.
  */
 export interface ComposeSDKOptions {
-    /** API base URL. Defaults to `https://api.compose.market`. */
+    /** API base URL (universal x402 facilitator + model inference). Defaults to `https://api.compose.market`. */
     baseUrl?: string;
+    /** Public Agents catalog URL (`/agents`, `/agent/:wallet`). Defaults to `https://agents.compose.market`. */
+    agentsUrl?: string;
+    /** Public Connectors catalog URL (`/`, `/mcps`, `/accounts`, `/onchain`). Defaults to `https://connectors.compose.market`. */
+    connectorsUrl?: string;
+    /** Runtime service URL for `/agent/*`, `/api/memory/*`, `/api/workspace/*`, `/workflow*`, and brokered `/connectors/*` routes. Defaults to `https://runtime.compose.market`. */
+    runtimeUrl?: string;
     /** Channels service URL. Defaults to `https://services.compose.market`. */
     channelsUrl?: string;
     /** Custom fetch implementation. Defaults to the global `fetch`. */
