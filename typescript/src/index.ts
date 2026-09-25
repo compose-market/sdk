@@ -676,22 +676,6 @@ export class ComposeSDK {
         }
     }
 
-    /**
-     * Drop-in `fetch` wrapper that attaches the canonical Compose header
-     * contract (`Authorization`, `x-session-user-address`, `x-network-id`,
-     * SDK client headers) on every request and emits `budget` / `sessionInvalid` /
-     * `receipt` events on every response via the SDK event bus.
-     *
-     * Use this when you need to hit a Compose endpoint that isn't covered
-     * by a typed resource yet (agent/workflow runtime endpoints, workspace
-     * indexing, custom api/ routes). The URL may be absolute or relative to
-     * the SDK's `baseUrl`.
-     *
-     * Non-Compose URLs (absolute URLs whose host differs from `baseUrl`) are
-     * still passed through so this method is safe as a general-purpose fetch
-     * replacement; the budget event extraction is a no-op when the response
-     * doesn't carry `x-session-budget-*` headers.
-     */
     async fetch(input: RequestInfo | URL, init: RequestInit & CallOptions = {}): Promise<Response> {
         const {
             x402MaxAmountWei,
@@ -702,67 +686,99 @@ export class ComposeSDK {
             userAddress,
             idempotencyKey,
             runId,
-            timeoutMs: _timeoutMs,
+            timeoutMs,
             ...fetchInit
         } = init;
-        void _timeoutMs;
 
-        const headers = new Headers(fetchInit.headers);
+        // Resolve target URL first so credentials & x402 signing are strictly scoped to trusted Compose origins.
+        let resolvedInput: RequestInfo | URL = input;
+        let resolvedOriginBaseUrl = this.baseUrl;
+        let isRelative = false;
+        if (typeof input === "string") {
+            if (input.startsWith("http://") || input.startsWith("https://")) {
+                resolvedInput = input;
+            } else {
+                isRelative = true;
+                const normalizedPath = input.startsWith("/") ? input : `/${input}`;
+                resolvedOriginBaseUrl = this.resolveServiceBaseUrlForPath(normalizedPath);
+                resolvedInput = `${resolvedOriginBaseUrl}${normalizedPath}`;
+            }
+        }
+        const resolvedTargetUrl = resolveUrlForFetchInput(resolvedOriginBaseUrl, resolvedInput);
+        const trustedOrigin = isRelative || this.isTrustedOrigin(resolvedTargetUrl);
+
+        // Preserve Request.headers when input is a Request and init.headers is not supplied.
+        const headers = new Headers(
+            fetchInit.headers ?? (typeof Request !== "undefined" && input instanceof Request ? input.headers : undefined),
+        );
         const resolvedX402MaxAmountWei = x402MaxAmountWei
             ?? headers.get("x-x402-max-amount-wei")
             ?? undefined;
-        const token = paymentMode === "x402"
-            ? null
-            : "key" in init
-                ? key
-                : this.key;
-        if (token && !headers.has("Authorization")) {
-            headers.set("Authorization", `Bearer ${token}`);
-        }
         const resolvedUserAddress = userAddress ? normalizeUserAddress(userAddress) : this.userAddress;
-        if (resolvedUserAddress && !headers.has("x-session-user-address")) {
-            headers.set("x-session-user-address", resolvedUserAddress);
-        }
         const resolvedNetwork = normalizeNetwork((init as { network?: NetworkId }).network ?? this.network);
-        if (resolvedNetwork && !headers.has("x-network-id")) {
-            headers.set("x-network-id", resolvedNetwork);
-        }
-        if (paymentSignature && !headers.has("PAYMENT-SIGNATURE")) {
-            headers.set("PAYMENT-SIGNATURE", encodePaymentSignature(paymentSignature));
-        }
-        if (resolvedX402MaxAmountWei && !headers.has("x-x402-max-amount-wei")) {
-            headers.set("x-x402-max-amount-wei", normalizeAtomicAmount(resolvedX402MaxAmountWei, "x402MaxAmountWei"));
-        }
-        if (idempotencyKey && !headers.has("x-idempotency-key")) {
-            headers.set("x-idempotency-key", idempotencyKey);
-        }
-        if (runId && !headers.has("x-run-id")) {
-            headers.set("x-run-id", runId);
-        }
-        applySdkClientHeaders(headers, this.userAgent);
 
-        // Support absolute URLs, relative paths, and Request objects alike.
-        let resolvedInput: RequestInfo | URL = input;
-        if (typeof input === "string") {
-            resolvedInput = input.startsWith("http://") || input.startsWith("https://")
-                ? input
-                : `${this.baseUrl}${input.startsWith("/") ? input : `/${input}`}`;
+        if (trustedOrigin) {
+            const token = paymentMode === "x402"
+                ? null
+                : "key" in init
+                    ? key
+                    : this.key;
+            if (token && !headers.has("Authorization")) {
+                headers.set("Authorization", `Bearer ${token}`);
+            }
+            if (resolvedUserAddress && !headers.has("x-session-user-address")) {
+                headers.set("x-session-user-address", resolvedUserAddress);
+            }
+            if (resolvedNetwork && !headers.has("x-network-id")) {
+                headers.set("x-network-id", resolvedNetwork);
+            }
+            if (paymentSignature && !headers.has("PAYMENT-SIGNATURE")) {
+                headers.set("PAYMENT-SIGNATURE", encodePaymentSignature(paymentSignature));
+            }
+            if (resolvedX402MaxAmountWei && !headers.has("x-x402-max-amount-wei")) {
+                headers.set("x-x402-max-amount-wei", normalizeAtomicAmount(resolvedX402MaxAmountWei, "x402MaxAmountWei"));
+            }
+            if (idempotencyKey && !headers.has("x-idempotency-key")) {
+                headers.set("x-idempotency-key", idempotencyKey);
+            }
+            if (runId && !headers.has("x-run-id")) {
+                headers.set("x-run-id", runId);
+            }
+            applySdkClientHeaders(headers, this.userAgent);
         }
 
-        const response = await this.rawFetch(resolvedInput, { ...fetchInit, headers });
+        const runWithTimeout = async (reqHeaders: Headers): Promise<Response> => {
+            if (typeof timeoutMs !== "number" || !Number.isFinite(timeoutMs) || timeoutMs <= 0) {
+                return this.rawFetch(resolvedInput, { ...fetchInit, headers: reqHeaders });
+            }
+            const timeoutController = new AbortController();
+            const timer = setTimeout(() => timeoutController.abort(), timeoutMs);
+            const combined = mergeSignals(fetchInit.signal ?? undefined, timeoutController.signal);
+            try {
+                return await this.rawFetch(resolvedInput, {
+                    ...fetchInit,
+                    headers: reqHeaders,
+                    signal: combined.signal,
+                });
+            } finally {
+                clearTimeout(timer);
+                combined.cleanup();
+            }
+        };
+
+        const response = await runWithTimeout(headers);
 
         const signer = x402Signer ?? this.x402Signer;
-        if (response.status === 402 && paymentMode !== "key" && signer) {
+        if (trustedOrigin && response.status === 402 && paymentMode !== "key" && signer) {
             const paymentRequiredHeader = response.headers.get("payment-required") ?? response.headers.get("PAYMENT-REQUIRED");
             const paymentRequired = extractPaymentRequired(await safeReadJson(response.clone()), paymentRequiredHeader);
             if (paymentRequired) {
-                const resolvedUrl = resolveUrlForFetchInput(this.baseUrl, resolvedInput);
                 const signed = await signer({
                     paymentRequired,
                     paymentRequiredHeader,
                     method: resolveMethodForFetchInput(input, fetchInit),
-                    path: resolvePathForSigner(this.baseUrl, resolvedUrl),
-                    url: resolvedUrl,
+                    path: resolvePathForSigner(resolvedOriginBaseUrl, resolvedTargetUrl),
+                    url: resolvedTargetUrl,
                     body: fetchInit.body,
                     userAddress: resolvedUserAddress,
                     network: resolvedNetwork,
@@ -773,19 +789,15 @@ export class ComposeSDK {
                 const retryHeaders = new Headers(headers);
                 retryHeaders.delete("Authorization");
                 retryHeaders.set("PAYMENT-SIGNATURE", encodePaymentSignature(signed));
-                const retryResponse = await this.rawFetch(resolvedInput, { ...fetchInit, headers: retryHeaders });
+                const retryResponse = await runWithTimeout(retryHeaders);
                 instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, network: this.network }), getTokenMaybe: () => this.key, events: this.events }, retryResponse, undefined);
                 return retryResponse;
             }
         }
 
-        // Emit budget/receipt/invalid events when the response carries the
-        // relevant Compose headers. Pass `undefined` for the body since we
-        // haven't read it; receipt-from-body only fires when the caller later
-        // parses the JSON themselves. That's acceptable: header-based receipts
-        // are the authoritative path and they're present on every billable
-        // response.
-        instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, network: this.network }), getTokenMaybe: () => this.key, events: this.events }, response, undefined);
+        if (trustedOrigin) {
+            instrumentBillableResponse({ getWalletMaybe: () => ({ address: this.userAddress, network: this.network }), getTokenMaybe: () => this.key, events: this.events }, response, undefined);
+        }
 
         return response;
     }
