@@ -660,6 +660,38 @@ export class ComposeSDK {
      * replacement; the budget event extraction is a no-op when the response
      * doesn't carry `x-session-budget-*` headers.
      */
+    private isTrustedOrigin(targetUrl: string): boolean {
+        try {
+            const origin = new URL(targetUrl).origin;
+            for (const base of [this.baseUrl, this.runtimeUrl, this.agentsUrl, this.connectorsUrl, this.channelsUrl]) {
+                try {
+                    if (new URL(base).origin === origin) return true;
+                } catch {
+                    // ignore unparseable configured base
+                }
+            }
+            return false;
+        } catch {
+            return false;
+        }
+    }
+
+    /**
+     * Drop-in `fetch` wrapper that attaches the canonical Compose header
+     * contract (`Authorization`, `x-session-user-address`, `x-network-id`,
+     * SDK client headers) on every request and emits `budget` / `sessionInvalid` /
+     * `receipt` events on every response via the SDK event bus.
+     *
+     * Use this when you need to hit a Compose endpoint that isn't covered
+     * by a typed resource yet (agent/workflow runtime endpoints, workspace
+     * indexing, custom api/ routes). The URL may be absolute or relative to
+     * the SDK's `baseUrl`.
+     *
+     * Non-Compose URLs (absolute URLs whose host differs from `baseUrl`) are
+     * still passed through so this method is safe as a general-purpose fetch
+     * replacement; the budget event extraction is a no-op when the response
+     * doesn't carry `x-session-budget-*` headers.
+     */
     async fetch(input: RequestInfo | URL, init: RequestInit & CallOptions = {}): Promise<Response> {
         const {
             x402MaxAmountWei,
