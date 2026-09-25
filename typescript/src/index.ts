@@ -619,6 +619,31 @@ export class ComposeSDK {
         );
     }
 
+    private resolveServiceBaseUrlForPath(normalizedPath: string): string {
+        const pathname = normalizedPath.split("?")[0] || "/";
+        if (
+            pathname === "/agents"
+            || pathname.startsWith("/agents/")
+            || pathname === "/agent/register"
+            || /^\/agent\/[^/]+\/avatar$/u.test(pathname)
+            || /^\/agent\/[^/]+$/u.test(pathname)
+        ) {
+            return this.agentsUrl;
+        }
+        if (
+            pathname.startsWith("/agent/")
+            || pathname === "/workflows"
+            || pathname.startsWith("/workflow/")
+            || pathname.startsWith("/api/workflow/")
+            || pathname.startsWith("/api/memory/")
+            || pathname.startsWith("/api/workspace/")
+            || pathname.startsWith("/connectors/")
+        ) {
+            return this.runtimeUrl;
+        }
+        return this.baseUrl;
+    }
+
     /**
      * Drop-in `fetch` wrapper that attaches the canonical Compose header
      * contract (`Authorization`, `x-session-user-address`, `x-network-id`,
