@@ -844,7 +844,19 @@ class SessionEventsNamespace {
     constructor(
         private readonly resource: SessionEventsResource,
         private readonly getWalletMaybe: () => { address: string | null; network: NetworkId | null },
+        private readonly keys?: KeysResource,
     ) { }
+
+    /**
+     * Query the server for active session metadata (`GET /api/session`)
+     * and automatically update the active session token stored in the SDK.
+     */
+    async get(opts: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
+        if (!this.keys) {
+            throw new BadRequestError({ message: "keys resource unavailable" });
+        }
+        return this.keys.getActive(opts);
+    }
 
     /**
      * Subscribe to `/api/session/events`. Yields `SessionActiveEvent` and
