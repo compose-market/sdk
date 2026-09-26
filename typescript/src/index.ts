@@ -859,6 +859,14 @@ class SessionEventsNamespace {
     }
 
     /**
+     * Refreshes active session metadata from `/api/session` and automatically
+     * updates the internal session token stored in the SDK.
+     */
+    async refresh(opts: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
+        return this.get(opts);
+    }
+
+    /**
      * Subscribe to `/api/session/events`. Yields `SessionActiveEvent` and
      * `SessionExpiredEvent` until the signal aborts or the server ends the
      * stream. The same events are also emitted on `sdk.events`.
