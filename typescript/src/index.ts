@@ -126,16 +126,26 @@ export type { DirectoryResource } from "./resources/directory.js";
 export type { SystemResource } from "./resources/system.js";
 export type { LocalResource } from "./resources/local.js";
 export type { DispenserResource } from "./resources/dispenser.js";
-export type { SettlementResource } from "./resources/settlement.js";
 export type { PermissionsResource } from "./resources/permissions.js";
-export type { AccountsResource } from "./resources/accounts.js";
+export type {
+    ConnectorsAccountToolkitsNamespace,
+    ConnectorsAccountsNamespace,
+    ConnectorsGatedNamespace,
+    ConnectorsMcpsNamespace,
+    ConnectorsOnchainNamespace,
+    ConnectorsRequestOptions,
+    ConnectorsResource,
+} from "./resources/connectors.js";
 export type { Channels } from "./resources/channels.js";
+export type { Notifications } from "./resources/notifications.js";
 export type { Receipts, ReceiptListOptions } from "./resources/receipts.js";
 export type { Analytics } from "./resources/analytics.js";
-export type { UserResource, WalletPairRecord } from "./resources/user.js";
+export type { UserResource, WalletPairRecord, UserConsentRecord, RecordConsentInput, ConsentStatusResult } from "./resources/user.js";
 export type { EventsOptions } from "./resources/updates.js";
 export type * as InferenceAnalytics from "@compose-market/core/analytics/inference";
 export * as chains from "./chains/index.js";
+export * from "./facilitator/index.js";
+export * as facilitator from "./facilitator/index.js";
 
 export { decodeReceiptHeader, extractReceiptFromResponse, parseReceiptEvent } from "@compose-market/core/sse/receipt";
 export { parseSSEStream, parse, format, named, done } from "@compose-market/core/transport";
@@ -158,12 +168,15 @@ export {
     reduce as reduceActivityState,
 } from "@compose-market/core/activity";
 export type {
+    ActivityArtifactPayload,
     ActivityEvent,
     ActivityKind,
     ActivityNode,
     ActivityState,
     ActivityStatus,
     ActivityTarget,
+    Artifact,
+    ArtifactType,
 } from "@compose-market/core/activity";
 export { extractSessionBudgetFromResponse } from "@compose-market/core/sse/budget";
 export { streamEvents, createRunProjection, reduceRunProjection } from "@compose-market/core/sse/stream";
@@ -181,6 +194,7 @@ export {
     encodePaymentPayload,
     encodePaymentSignature,
 } from "./resources/x402.js";
+export type { SpendControls } from "./resources/x402.js";
 export { createMemoryStorage } from "./storage.js";
 
 /**
@@ -304,24 +318,7 @@ function channelHeaders(headers: Record<string, string> | undefined): Record<str
     return kept;
 }
 
-const EVM_ADDRESS_RE = /^0x[a-fA-F0-9]{40}$/u;
-const SVM_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,64}$/u;
-
 const NETWORK_ID_RE = /^(?:eip155:[1-9]\d*|solana:[1-9A-HJ-NP-Za-km-z]{32,64}|near:(?:mainnet|testnet))$/u;
-
-function normalizeUserAddress(value: string): string {
-    const trimmed = value.trim();
-    if (!trimmed || /[\s\u0000-\u001F\u007F]/u.test(trimmed)) {
-        throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
-    }
-    if (EVM_ADDRESS_RE.test(trimmed)) {
-        return trimmed.toLowerCase();
-    }
-    if (SVM_ADDRESS_RE.test(trimmed)) {
-        return trimmed;
-    }
-    throw new BadRequestError({ message: "userAddress must be a valid wallet address" });
-}
 
 function normalizeNetwork(value: NetworkId | undefined | null): NetworkId | null {
     if (value === undefined || value === null) return null;
@@ -360,10 +357,8 @@ export class ComposeSDK {
     readonly system: SystemResource;
     readonly local: LocalResource;
     readonly dispenser: DispenserResource;
-    readonly settlement: SettlementResource;
     readonly permissions: PermissionsResource;
     readonly connectors: ConnectorsResource;
-    readonly accounts: AccountsResource;
     readonly channels: Channels;
     readonly notifications: Notifications;
     readonly receipts: Receipts;
@@ -913,8 +908,8 @@ class SessionEventsNamespace {
         expired?: EventListener<"sessionExpired">;
     }, opts: Partial<SessionEventsOptions> = {}): () => void {
         const controller = new AbortController();
-        const signal = mergeAbortSignals(opts.signal, controller.signal);
-        const iterable = this.subscribe({ ...opts, signal });
+        const merged = mergeSignals(opts.signal, controller.signal);
+        const iterable = this.subscribe({ ...opts, signal: merged.signal });
 
         const unsubActive = handlers.active
             ? (this.resource as unknown as { events: EventBus }).events.on("sessionActive" as EventName, handlers.active as EventListener<EventName>)
@@ -931,24 +926,18 @@ class SessionEventsNamespace {
                     void _event;
                 }
             } catch { /* aborted / retries exhausted */ }
+            finally {
+                merged.cleanup();
+            }
         })();
 
         return () => {
             unsubActive();
             unsubExpired();
             controller.abort();
+            merged.cleanup();
         };
     }
-}
-
-function mergeAbortSignals(a: AbortSignal | undefined, b: AbortSignal): AbortSignal {
-    if (!a) return b;
-    const c = new AbortController();
-    const forward = () => c.abort();
-    if (a.aborted || b.aborted) c.abort();
-    a.addEventListener("abort", forward, { once: true });
-    b.addEventListener("abort", forward, { once: true });
-    return c.signal;
 }
 
 export default ComposeSDK;
