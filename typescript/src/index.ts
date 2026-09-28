@@ -867,6 +867,13 @@ class SessionEventsNamespace {
     }
 
     /**
+     * Alias for `session.refresh()`. Refetches active session metadata from `/api/session`.
+     */
+    async refetch(opts: { network?: NetworkId } = {}): Promise<ActiveSessionMetadata> {
+        return this.get(opts);
+    }
+
+    /**
      * Subscribe to `/api/session/events`. Yields `SessionActiveEvent` and
      * `SessionExpiredEvent` until the signal aborts or the server ends the
      * stream. The same events are also emitted on `sdk.events`.
