@@ -23,7 +23,7 @@ export const ServerLocal = "local";
  * Contains the list of servers available to the SDK
  */
 export const ServerList = {
-  [ServerComposeApi]: "https://api.compose.market",
+  [ServerComposeApi]: "https://runtime.compose.market",
   [ServerRuntime]: "https://runtime.compose.market",
   [ServerLocal]: "http://127.0.0.1:8787",
 } as const;
@@ -56,7 +56,7 @@ export function serverURLFromOptions(options: SDKOptions): URL | null {
   const params: Params = {};
 
   if (!serverURL) {
-    const server = options.server ?? ServerComposeApi;
+    const server = options.server ?? ServerRuntime;
     serverURL = ServerList[server] || "";
   }
 
@@ -66,8 +66,8 @@ export function serverURLFromOptions(options: SDKOptions): URL | null {
 
 export const SDK_METADATA = {
   language: "typescript",
-  openapiDocVersion: "0.8.26",
-  sdkVersion: "0.8.26",
+  openapiDocVersion: "0.8.53",
+  sdkVersion: "0.8.53",
   genVersion: "2.918.3",
-  userAgent: "speakeasy-sdk/typescript 0.8.26 2.918.3 0.8.19 openapi",
+  userAgent: "speakeasy-sdk/typescript 0.8.53 2.918.3 0.8.19 openapi",
 } as const;

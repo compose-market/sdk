@@ -373,7 +373,7 @@ You can override the default server globally by passing a server name to the `se
 
 | Name          | Server                           | Description                        |
 | ------------- | -------------------------------- | ---------------------------------- |
-| `compose-api` | `https://api.compose.market`     | Public Compose API gateway         |
+| `compose-api` | `https://runtime.compose.market` | Runtime service (primary)          |
 | `runtime`     | `https://runtime.compose.market` | Runtime service                    |
 | `local`       | `http://127.0.0.1:8787`          | Local runtime development endpoint |
 
@@ -406,7 +406,7 @@ The default server can also be overridden globally by passing a URL to the `serv
 import { SDK } from "openapi";
 
 const sdk = new SDK({
-  serverURL: "https://api.compose.market",
+  serverURL: "https://runtime.compose.market",
 });
 
 async function run() {

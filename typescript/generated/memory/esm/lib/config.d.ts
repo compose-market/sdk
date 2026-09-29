@@ -17,7 +17,7 @@ export declare const ServerLocal = "local";
  * Contains the list of servers available to the SDK
  */
 export declare const ServerList: {
-    readonly "compose-api": "https://api.compose.market";
+    readonly "compose-api": "https://runtime.compose.market";
     readonly runtime: "https://runtime.compose.market";
     readonly local: "http://127.0.0.1:8787";
 };
@@ -45,9 +45,9 @@ export type SDKOptions = {
 export declare function serverURLFromOptions(options: SDKOptions): URL | null;
 export declare const SDK_METADATA: {
     readonly language: "typescript";
-    readonly openapiDocVersion: "0.8.26";
-    readonly sdkVersion: "0.8.26";
+    readonly openapiDocVersion: "0.8.53";
+    readonly sdkVersion: "0.8.53";
     readonly genVersion: "2.918.3";
-    readonly userAgent: "speakeasy-sdk/typescript 0.8.26 2.918.3 0.8.19 openapi";
+    readonly userAgent: "speakeasy-sdk/typescript 0.8.53 2.918.3 0.8.19 openapi";
 };
 //# sourceMappingURL=config.d.ts.map
