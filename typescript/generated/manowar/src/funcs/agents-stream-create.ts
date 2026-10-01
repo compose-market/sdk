@@ -10,6 +10,7 @@ import * as M from "../lib/matchers.js";
 import { compactMap } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
 import { RequestOptions } from "../lib/sdks.js";
+import { resolveSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
 import {
   ConnectionError,
@@ -32,11 +33,13 @@ import { Result } from "../types/fp.js";
 
 export function agentsStreamCreate(
   client: SDKCore,
+  security: operations.StreamCreateSecurity,
   request: operations.StreamCreateRequest,
   options?: RequestOptions,
 ): APIPromise<
   Result<
     operations.StreamCreateResponse,
+    | errors.PaymentRequiredError
     | errors.ErrorResponse
     | SDKError
     | ResponseValidationError
@@ -50,6 +53,7 @@ export function agentsStreamCreate(
 > {
   return new APIPromise($do(
     client,
+    security,
     request,
     options,
   ));
@@ -57,12 +61,14 @@ export function agentsStreamCreate(
 
 async function $do(
   client: SDKCore,
+  security: operations.StreamCreateSecurity,
   request: operations.StreamCreateRequest,
   options?: RequestOptions,
 ): Promise<
   [
     Result<
       operations.StreamCreateResponse,
+      | errors.PaymentRequiredError
       | errors.ErrorResponse
       | SDKError
       | ResponseValidationError
@@ -103,6 +109,14 @@ async function $do(
   const headers = new Headers(compactMap({
     "Content-Type": "application/json",
     Accept: "text/event-stream",
+    "x-network-id": encodeSimple("x-network-id", payload["x-network-id"], {
+      explode: false,
+      charEncoding: "none",
+    }),
+    "x-run-id": encodeSimple("x-run-id", payload["x-run-id"], {
+      explode: false,
+      charEncoding: "none",
+    }),
     "x-session-active": encodeSimple(
       "x-session-active",
       payload["x-session-active"],
@@ -120,15 +134,32 @@ async function $do(
     ),
   }));
 
+  const requestSecurity = resolveSecurity(
+    [
+      {
+        fieldName: "Authorization",
+        type: "http:bearer",
+        value: security?.keyAuth,
+      },
+    ],
+    [
+      {
+        fieldName: "PAYMENT-SIGNATURE",
+        type: "apiKey:header",
+        value: security?.x402Payment,
+      },
+    ],
+  );
+
   const context = {
     options: client._options,
     baseURL: baseURL ?? "",
     operationID: "stream_create",
     oAuth2Scopes: null,
 
-    resolvedSecurity: null,
+    resolvedSecurity: requestSecurity,
 
-    securitySource: null,
+    securitySource: security,
     retryConfig: options?.retries
       || client._options.retryConfig
       || { strategy: "none" },
@@ -136,6 +167,7 @@ async function $do(
   };
 
   const requestRes = client._createRequest(context, {
+    security: requestSecurity,
     method: "POST",
     baseURL: baseURL,
     path: path,
@@ -167,6 +199,7 @@ async function $do(
 
   const [result] = await M.match<
     operations.StreamCreateResponse,
+    | errors.PaymentRequiredError
     | errors.ErrorResponse
     | SDKError
     | ResponseValidationError
@@ -182,6 +215,7 @@ async function $do(
       hdrs: true,
       key: "Result",
     }),
+    M.jsonErr(402, errors.PaymentRequiredError$inboundSchema, { hdrs: true }),
     M.jsonErr(404, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),

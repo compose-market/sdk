@@ -8,5 +8,5 @@ import { SDKValidationError } from "../models/errors/sdk-validation-error.js";
 import * as operations from "../models/operations/index.js";
 import { APIPromise } from "../types/async.js";
 import { Result } from "../types/fp.js";
-export declare function agentsStreamCreate(client: SDKCore, request: operations.StreamCreateRequest, options?: RequestOptions): APIPromise<Result<operations.StreamCreateResponse, errors.ErrorResponse | SDKError | ResponseValidationError | ConnectionError | RequestAbortedError | RequestTimeoutError | InvalidRequestError | UnexpectedClientError | SDKValidationError>>;
+export declare function agentsStreamCreate(client: SDKCore, security: operations.StreamCreateSecurity, request: operations.StreamCreateRequest, options?: RequestOptions): APIPromise<Result<operations.StreamCreateResponse, errors.PaymentRequiredError | errors.ErrorResponse | SDKError | ResponseValidationError | ConnectionError | RequestAbortedError | RequestTimeoutError | InvalidRequestError | UnexpectedClientError | SDKValidationError>>;
 //# sourceMappingURL=agents-stream-create.d.ts.map

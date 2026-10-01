@@ -7,15 +7,16 @@ import { matchStatusCode } from "../lib/http.js";
 import * as M from "../lib/matchers.js";
 import { compactMap } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
+import { resolveSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
 import * as errors from "../models/errors/index.js";
 import * as operations from "../models/operations/index.js";
 import { StreamCreateServerComposeApi, StreamCreateServerList, } from "../models/operations/stream-create.js";
 import { APIPromise } from "../types/async.js";
-export function agentsStreamCreate(client, request, options) {
-    return new APIPromise($do(client, request, options));
+export function agentsStreamCreate(client, security, request, options) {
+    return new APIPromise($do(client, security, request, options));
 }
-async function $do(client, request, options) {
+async function $do(client, security, request, options) {
     const parsed = safeParse(request, (value) => z.parse(operations.StreamCreateRequest$outboundSchema, value), "Input validation failed");
     if (!parsed.ok) {
         return [parsed, { status: "invalid" }];
@@ -36,23 +37,45 @@ async function $do(client, request, options) {
     const headers = new Headers(compactMap({
         "Content-Type": "application/json",
         Accept: "text/event-stream",
+        "x-network-id": encodeSimple("x-network-id", payload["x-network-id"], {
+            explode: false,
+            charEncoding: "none",
+        }),
+        "x-run-id": encodeSimple("x-run-id", payload["x-run-id"], {
+            explode: false,
+            charEncoding: "none",
+        }),
         "x-session-active": encodeSimple("x-session-active", payload["x-session-active"], { explode: false, charEncoding: "none" }),
         "x-session-budget-remaining": encodeSimple("x-session-budget-remaining", payload["x-session-budget-remaining"], { explode: false, charEncoding: "none" }),
         "x-session-user-address": encodeSimple("x-session-user-address", payload["x-session-user-address"], { explode: false, charEncoding: "none" }),
     }));
+    const requestSecurity = resolveSecurity([
+        {
+            fieldName: "Authorization",
+            type: "http:bearer",
+            value: security?.keyAuth,
+        },
+    ], [
+        {
+            fieldName: "PAYMENT-SIGNATURE",
+            type: "apiKey:header",
+            value: security?.x402Payment,
+        },
+    ]);
     const context = {
         options: client._options,
         baseURL: baseURL ?? "",
         operationID: "stream_create",
         oAuth2Scopes: null,
-        resolvedSecurity: null,
-        securitySource: null,
+        resolvedSecurity: requestSecurity,
+        securitySource: security,
         retryConfig: options?.retries
             || client._options.retryConfig
             || { strategy: "none" },
         retryCodes: options?.retryCodes || ["429", "500", "502", "503", "504"],
     };
     const requestRes = client._createRequest(context, {
+        security: requestSecurity,
         method: "POST",
         baseURL: baseURL,
         path: path,
@@ -82,7 +105,7 @@ async function $do(client, request, options) {
         ctype: "text/event-stream",
         hdrs: true,
         key: "Result",
-    }), M.jsonErr(404, errors.ErrorResponse$inboundSchema), M.fail("4XX"), M.fail("5XX"))(response, req, { extraFields: responseFields });
+    }), M.jsonErr(402, errors.PaymentRequiredError$inboundSchema, { hdrs: true }), M.jsonErr(404, errors.ErrorResponse$inboundSchema), M.fail("4XX"), M.fail("5XX"))(response, req, { extraFields: responseFields });
     if (!result.ok) {
         return [result, { status: "complete", request: req, response }];
     }
