@@ -4,10 +4,13 @@
 
 import * as z from "zod/v4-mini";
 import { SDKCore } from "../core.js";
+import { encodeFormQuery } from "../lib/encodings.js";
 import { matchStatusCode } from "../lib/http.js";
 import * as M from "../lib/matchers.js";
 import { compactMap } from "../lib/primitives.js";
+import { safeParse } from "../lib/schemas.js";
 import { RequestOptions } from "../lib/sdks.js";
+import { extractSecurity, resolveGlobalSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
 import {
   ConnectionError,
@@ -19,6 +22,7 @@ import {
 import { ResponseValidationError } from "../models/errors/response-validation-error.js";
 import { SDKError } from "../models/errors/sdk-error.js";
 import { SDKValidationError } from "../models/errors/sdk-validation-error.js";
+import * as operations from "../models/operations/index.js";
 import {
   OnchainListServerConnectors,
   OnchainListServerList,
@@ -28,6 +32,7 @@ import { Result } from "../types/fp.js";
 
 export function connectorsOnchainList(
   client: SDKCore,
+  request?: operations.OnchainListRequest | undefined,
   options?: RequestOptions,
 ): APIPromise<
   Result<
@@ -44,12 +49,14 @@ export function connectorsOnchainList(
 > {
   return new APIPromise($do(
     client,
+    request,
     options,
   ));
 }
 
 async function $do(
   client: SDKCore,
+  request?: operations.OnchainListRequest | undefined,
   options?: RequestOptions,
 ): Promise<
   [
@@ -67,6 +74,18 @@ async function $do(
     APICall,
   ]
 > {
+  const parsed = safeParse(
+    request,
+    (value) =>
+      z.parse(z.optional(operations.OnchainListRequest$outboundSchema), value),
+    "Input validation failed",
+  );
+  if (!parsed.ok) {
+    return [parsed, { status: "invalid" }];
+  }
+  const payload = parsed.value;
+  const body = null;
+
   const baseURL = options?.serverURL
     || pathToFunc(OnchainListServerList[OnchainListServerConnectors], {
       charEncoding: "percent",
@@ -74,9 +93,18 @@ async function $do(
 
   const path = pathToFunc("/onchain")();
 
+  const query = encodeFormQuery({
+    "q": payload?.q,
+    "search": payload?.search,
+  });
+
   const headers = new Headers(compactMap({
     Accept: "application/json",
   }));
+
+  const secConfig = await extractSecurity(client._options.keyAuth);
+  const securityInput = secConfig == null ? {} : { keyAuth: secConfig };
+  const requestSecurity = resolveGlobalSecurity(securityInput);
 
   const context = {
     options: client._options,
@@ -84,9 +112,9 @@ async function $do(
     operationID: "onchain_list",
     oAuth2Scopes: null,
 
-    resolvedSecurity: null,
+    resolvedSecurity: requestSecurity,
 
-    securitySource: null,
+    securitySource: client._options.keyAuth,
     retryConfig: options?.retries
       || client._options.retryConfig
       || { strategy: "none" },
@@ -94,10 +122,13 @@ async function $do(
   };
 
   const requestRes = client._createRequest(context, {
+    security: requestSecurity,
     method: "GET",
     baseURL: baseURL,
     path: path,
     headers: headers,
+    query: query,
+    body: body,
     userAgent: client._options.userAgent,
     timeoutMs: options?.timeoutMs || client._options.timeoutMs || -1,
   }, options);
