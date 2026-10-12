@@ -7,6 +7,7 @@ import { matchStatusCode } from "../lib/http.js";
 import * as M from "../lib/matchers.js";
 import { compactMap } from "../lib/primitives.js";
 import { safeParse } from "../lib/schemas.js";
+import { extractSecurity, resolveGlobalSecurity } from "../lib/security.js";
 import { pathToFunc } from "../lib/url.js";
 import * as operations from "../models/operations/index.js";
 import { APIPromise } from "../types/async.js";
@@ -27,19 +28,23 @@ async function $do(client, request, options) {
         "x-session-active": encodeSimple("x-session-active", payload["x-session-active"], { explode: false, charEncoding: "none" }),
         "x-session-user-address": encodeSimple("x-session-user-address", payload["x-session-user-address"], { explode: false, charEncoding: "none" }),
     }));
+    const secConfig = await extractSecurity(client._options.keyAuth);
+    const securityInput = secConfig == null ? {} : { keyAuth: secConfig };
+    const requestSecurity = resolveGlobalSecurity(securityInput);
     const context = {
         options: client._options,
         baseURL: options?.serverURL ?? client._baseURL ?? "",
         operationID: "search",
         oAuth2Scopes: null,
-        resolvedSecurity: null,
-        securitySource: null,
+        resolvedSecurity: requestSecurity,
+        securitySource: client._options.keyAuth,
         retryConfig: options?.retries
             || client._options.retryConfig
             || { strategy: "none" },
         retryCodes: options?.retryCodes || ["429", "500", "502", "503", "504"],
     };
     const requestRes = client._createRequest(context, {
+        security: requestSecurity,
         method: "POST",
         baseURL: options?.serverURL,
         path: path,
