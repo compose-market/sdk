@@ -12,7 +12,7 @@ import * as models from "../index.js";
 export const ExecuteServerComposeApi = "compose-api";
 
 export const ExecuteServerList = {
-  [ExecuteServerComposeApi]: "https://api.compose.market",
+  [ExecuteServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type ExecuteRequestBody = {
