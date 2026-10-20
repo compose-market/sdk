@@ -1,5 +1,5 @@
 /**
- * Production connectors Worker MCP categories.
+ * Production Connectors Worker MCP categories.
  */
 export declare const McpCategoriesListServerConnectors = "connectors";
 export declare const McpCategoriesListServerList: {

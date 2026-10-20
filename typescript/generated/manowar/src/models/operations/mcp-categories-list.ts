@@ -3,7 +3,7 @@
  */
 
 /**
- * Production connectors Worker MCP categories.
+ * Production Connectors Worker MCP categories.
  */
 export const McpCategoriesListServerConnectors = "connectors";
 
