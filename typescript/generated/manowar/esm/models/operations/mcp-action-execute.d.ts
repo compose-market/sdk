@@ -1,7 +1,7 @@
 import * as z from "zod/v4-mini";
 import * as models from "../index.js";
 /**
- * Production connectors Worker MCP action execution.
+ * Production Connectors Worker MCP action execution.
  */
 export declare const McpActionExecuteServerConnectors = "connectors";
 export declare const McpActionExecuteServerList: {
