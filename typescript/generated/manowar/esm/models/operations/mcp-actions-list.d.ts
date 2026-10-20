@@ -1,6 +1,6 @@
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker MCP action listing.
+ * Production Connectors Worker MCP action listing.
  */
 export declare const McpActionsListServerConnectors = "connectors";
 export declare const McpActionsListServerList: {
