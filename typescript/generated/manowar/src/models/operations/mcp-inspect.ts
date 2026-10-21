@@ -5,7 +5,7 @@
 import * as z from "zod/v4-mini";
 
 /**
- * Production connectors Worker MCP candidate inspection.
+ * Production Connectors Worker MCP candidate inspection.
  */
 export const McpInspectServerConnectors = "connectors";
 
