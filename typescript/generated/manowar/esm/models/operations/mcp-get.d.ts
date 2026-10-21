@@ -1,6 +1,6 @@
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker MCP server card.
+ * Production Connectors Worker MCP server card.
  */
 export declare const McpGetServerConnectors = "connectors";
 export declare const McpGetServerList: {
