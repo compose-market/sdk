@@ -5,7 +5,7 @@
 import * as z from "zod/v4-mini";
 
 /**
- * Production connectors Worker MCP catalog.
+ * Production Connectors Worker MCP catalog.
  */
 export const McpListServerConnectors = "connectors";
 
