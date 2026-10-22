@@ -3,7 +3,7 @@
  */
 
 /**
- * Production connectors Worker MCP metadata.
+ * Production Connectors Worker MCP metadata.
  */
 export const McpMetaGetServerConnectors = "connectors";
 

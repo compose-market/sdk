@@ -1,5 +1,5 @@
 /**
- * Production connectors Worker MCP metadata.
+ * Production Connectors Worker MCP metadata.
  */
 export declare const McpMetaGetServerConnectors = "connectors";
 export declare const McpMetaGetServerList: {
