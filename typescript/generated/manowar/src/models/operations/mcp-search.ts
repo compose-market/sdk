@@ -5,7 +5,7 @@
 import * as z from "zod/v4-mini";
 
 /**
- * Production connectors Worker MCP semantic search.
+ * Production Connectors Worker MCP semantic search.
  */
 export const McpSearchServerConnectors = "connectors";
 

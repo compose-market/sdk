@@ -1,6 +1,6 @@
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker MCP semantic search.
+ * Production Connectors Worker MCP semantic search.
  */
 export declare const McpSearchServerConnectors = "connectors";
 export declare const McpSearchServerList: {
