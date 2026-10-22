@@ -1,6 +1,6 @@
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker MCP spawn config.
+ * Production Connectors Worker MCP spawn config.
  */
 export declare const McpSpawnGetServerConnectors = "connectors";
 export declare const McpSpawnGetServerList: {
