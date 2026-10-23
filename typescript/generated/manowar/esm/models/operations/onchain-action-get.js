@@ -3,7 +3,7 @@
  */
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker onchain action metadata.
+ * Production Connectors Worker onchain action metadata.
  */
 export const OnchainActionGetServerConnectors = "connectors";
 export const OnchainActionGetServerList = {
