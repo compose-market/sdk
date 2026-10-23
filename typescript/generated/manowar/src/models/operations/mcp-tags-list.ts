@@ -3,7 +3,7 @@
  */
 
 /**
- * Production connectors Worker MCP tags.
+ * Production Connectors Worker MCP tags.
  */
 export const McpTagsListServerConnectors = "connectors";
 
