@@ -4,7 +4,7 @@
 import * as z from "zod/v4-mini";
 import * as models from "../index.js";
 /**
- * Production connectors Worker onchain execution.
+ * Production Connectors Worker onchain execution.
  */
 export const OnchainActionExecuteServerConnectors = "connectors";
 export const OnchainActionExecuteServerList = {
