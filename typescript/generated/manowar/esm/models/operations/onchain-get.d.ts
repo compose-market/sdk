@@ -1,6 +1,6 @@
 import * as z from "zod/v4-mini";
 /**
- * Production connectors Worker onchain catalog.
+ * Production Connectors Worker onchain catalog.
  */
 export declare const OnchainGetServerConnectors = "connectors";
 export declare const OnchainGetServerList: {
