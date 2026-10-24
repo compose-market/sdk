@@ -10,7 +10,7 @@ import * as z from "zod/v4-mini";
 export const ResponsesCreateServerComposeApi = "compose-api";
 
 export const ResponsesCreateServerList = {
-  [ResponsesCreateServerComposeApi]: "https://api.compose.market",
+  [ResponsesCreateServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type ResponsesCreateRequest = {
