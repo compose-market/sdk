@@ -11,7 +11,7 @@ import * as models from "../index.js";
 export const RunAliasServerComposeApi = "compose-api";
 
 export const RunAliasServerList = {
-  [RunAliasServerComposeApi]: "https://api.compose.market",
+  [RunAliasServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type RunAliasRequest = {
