@@ -15,7 +15,7 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 export const RunsApprovalSignalServerComposeApi = "compose-api";
 
 export const RunsApprovalSignalServerList = {
-  [RunsApprovalSignalServerComposeApi]: "https://api.compose.market",
+  [RunsApprovalSignalServerComposeApi]: "https://runtime.compose.market",
 };
 
 export const Status = {
