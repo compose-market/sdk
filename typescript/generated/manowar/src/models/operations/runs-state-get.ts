@@ -10,7 +10,7 @@ import * as z from "zod/v4-mini";
 export const RunsStateGetServerComposeApi = "compose-api";
 
 export const RunsStateGetServerList = {
-  [RunsStateGetServerComposeApi]: "https://api.compose.market",
+  [RunsStateGetServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type RunsStateGetRequest = {
