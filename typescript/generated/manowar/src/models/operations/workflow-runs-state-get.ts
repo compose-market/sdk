@@ -10,7 +10,7 @@ import * as z from "zod/v4-mini";
 export const WorkflowRunsStateGetServerComposeApi = "compose-api";
 
 export const WorkflowRunsStateGetServerList = {
-  [WorkflowRunsStateGetServerComposeApi]: "https://api.compose.market",
+  [WorkflowRunsStateGetServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type WorkflowRunsStateGetRequest = {
