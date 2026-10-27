@@ -9,7 +9,7 @@ import * as types from "../../types/primitives.js";
  */
 export const StopServerComposeApi = "compose-api";
 export const StopServerList = {
-    [StopServerComposeApi]: "https://api.compose.market",
+    [StopServerComposeApi]: "https://runtime.compose.market",
 };
 /** @internal */
 export const StopRequestBody$outboundSchema = z.object({

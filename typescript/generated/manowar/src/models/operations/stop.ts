@@ -14,7 +14,7 @@ import { SDKValidationError } from "../errors/sdk-validation-error.js";
 export const StopServerComposeApi = "compose-api";
 
 export const StopServerList = {
-  [StopServerComposeApi]: "https://api.compose.market",
+  [StopServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type StopRequestBody = {
