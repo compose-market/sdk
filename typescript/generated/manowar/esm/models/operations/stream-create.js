@@ -11,20 +11,37 @@ import * as models from "../index.js";
  */
 export const StreamCreateServerComposeApi = "compose-api";
 export const StreamCreateServerList = {
-    [StreamCreateServerComposeApi]: "https://api.compose.market",
+    [StreamCreateServerComposeApi]: "https://runtime.compose.market",
 };
+/** @internal */
+export const StreamCreateSecurity$outboundSchema = z.pipe(z.object({
+    keyAuth: z.optional(z.string()),
+    x402Payment: z.optional(z.string()),
+}), z.transform((v) => {
+    return remap$(v, {
+        keyAuth: "KeyAuth",
+        x402Payment: "X402Payment",
+    });
+}));
+export function streamCreateSecurityToJSON(streamCreateSecurity) {
+    return JSON.stringify(StreamCreateSecurity$outboundSchema.parse(streamCreateSecurity));
+}
 /** @internal */
 export const StreamCreateRequest$outboundSchema = z.pipe(z.object({
     walletAddress: z.string(),
     xSessionUserAddress: z.optional(z.string()),
     xSessionActive: z.optional(models.SessionActiveHeader$outboundSchema),
     xSessionBudgetRemaining: z.optional(z.string()),
+    xNetworkId: z.optional(z.string()),
+    xRunId: z.optional(z.string()),
     body: models.AgentStreamRequest$outboundSchema,
 }), z.transform((v) => {
     return remap$(v, {
         xSessionUserAddress: "x-session-user-address",
         xSessionActive: "x-session-active",
         xSessionBudgetRemaining: "x-session-budget-remaining",
+        xNetworkId: "x-network-id",
+        xRunId: "x-run-id",
     });
 }));
 export function streamCreateRequestToJSON(streamCreateRequest) {

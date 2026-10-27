@@ -16,7 +16,12 @@ import * as models from "../index.js";
 export const StreamCreateServerComposeApi = "compose-api";
 
 export const StreamCreateServerList = {
-  [StreamCreateServerComposeApi]: "https://api.compose.market",
+  [StreamCreateServerComposeApi]: "https://runtime.compose.market",
+};
+
+export type StreamCreateSecurity = {
+  keyAuth?: string | undefined;
+  x402Payment?: string | undefined;
 };
 
 export type StreamCreateRequest = {
@@ -24,6 +29,8 @@ export type StreamCreateRequest = {
   xSessionUserAddress?: string | undefined;
   xSessionActive?: models.SessionActiveHeader | undefined;
   xSessionBudgetRemaining?: string | undefined;
+  xNetworkId?: string | undefined;
+  xRunId?: string | undefined;
   body: models.AgentStreamRequest;
 };
 
@@ -33,11 +40,44 @@ export type StreamCreateResponse = {
 };
 
 /** @internal */
+export type StreamCreateSecurity$Outbound = {
+  KeyAuth?: string | undefined;
+  X402Payment?: string | undefined;
+};
+
+/** @internal */
+export const StreamCreateSecurity$outboundSchema: z.ZodMiniType<
+  StreamCreateSecurity$Outbound,
+  StreamCreateSecurity
+> = z.pipe(
+  z.object({
+    keyAuth: z.optional(z.string()),
+    x402Payment: z.optional(z.string()),
+  }),
+  z.transform((v) => {
+    return remap$(v, {
+      keyAuth: "KeyAuth",
+      x402Payment: "X402Payment",
+    });
+  }),
+);
+
+export function streamCreateSecurityToJSON(
+  streamCreateSecurity: StreamCreateSecurity,
+): string {
+  return JSON.stringify(
+    StreamCreateSecurity$outboundSchema.parse(streamCreateSecurity),
+  );
+}
+
+/** @internal */
 export type StreamCreateRequest$Outbound = {
   walletAddress: string;
   "x-session-user-address"?: string | undefined;
   "x-session-active"?: string | undefined;
   "x-session-budget-remaining"?: string | undefined;
+  "x-network-id"?: string | undefined;
+  "x-run-id"?: string | undefined;
   body: models.AgentStreamRequest$Outbound;
 };
 
@@ -51,6 +91,8 @@ export const StreamCreateRequest$outboundSchema: z.ZodMiniType<
     xSessionUserAddress: z.optional(z.string()),
     xSessionActive: z.optional(models.SessionActiveHeader$outboundSchema),
     xSessionBudgetRemaining: z.optional(z.string()),
+    xNetworkId: z.optional(z.string()),
+    xRunId: z.optional(z.string()),
     body: models.AgentStreamRequest$outboundSchema,
   }),
   z.transform((v) => {
@@ -58,6 +100,8 @@ export const StreamCreateRequest$outboundSchema: z.ZodMiniType<
       xSessionUserAddress: "x-session-user-address",
       xSessionActive: "x-session-active",
       xSessionBudgetRemaining: "x-session-budget-remaining",
+      xNetworkId: "x-network-id",
+      xRunId: "x-run-id",
     });
   }),
 );
