@@ -16,7 +16,7 @@ import * as models from "../index.js";
 export const WorkflowStreamCreateServerComposeApi = "compose-api";
 
 export const WorkflowStreamCreateServerList = {
-  [WorkflowStreamCreateServerComposeApi]: "https://api.compose.market",
+  [WorkflowStreamCreateServerComposeApi]: "https://runtime.compose.market",
 };
 
 export type WorkflowStreamCreateRequest = {
