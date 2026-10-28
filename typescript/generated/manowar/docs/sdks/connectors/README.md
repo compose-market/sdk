@@ -4,6 +4,7 @@
 
 ### Available Operations
 
+* [catalogGet](#catalogget)
 * [onchainList](#onchainlist)
 * [onchainGet](#onchainget)
 * [onchainActionGet](#onchainactionget)
@@ -18,6 +19,84 @@
 * [mcpSpawnGet](#mcpspawnget)
 * [mcpActionExecute](#mcpactionexecute)
 * [mcpInspect](#mcpinspect)
+* [accountsCatalogGet](#accountscatalogget)
+* [accountsToolkitsList](#accountstoolkitslist)
+* [accountsToolkitActionsList](#accountstoolkitactionslist)
+* [accountsList](#accountslist)
+* [accountsDisconnect](#accountsdisconnect)
+* [accountsStatusGet](#accountsstatusget)
+* [accountsConnect](#accountsconnect)
+* [accountsGrant](#accountsgrant)
+* [accountsRevoke](#accountsrevoke)
+* [accountsExecute](#accountsexecute)
+
+## catalogGet
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="catalog_get" method="get" path="/" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.catalogGet();
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsCatalogGet } from "openapi/funcs/connectors-catalog-get.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsCatalogGet(sdk);
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsCatalogGet failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.CatalogGetRequest](../../models/operations/catalog-get-request.md)                                                                                                 | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
 
 ## onchainList
 
@@ -27,7 +106,9 @@
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.onchainList();
@@ -48,7 +129,9 @@ import { connectorsOnchainList } from "openapi/funcs/connectors-onchain-list.js"
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsOnchainList(sdk);
@@ -67,6 +150,7 @@ run();
 
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.OnchainListRequest](../../models/operations/onchain-list-request.md)                                                                                               | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
@@ -90,7 +174,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.onchainGet({
@@ -113,7 +199,9 @@ import { connectorsOnchainGet } from "openapi/funcs/connectors-onchain-get.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsOnchainGet(sdk, {
@@ -158,7 +246,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.onchainActionGet({
@@ -182,7 +272,9 @@ import { connectorsOnchainActionGet } from "openapi/funcs/connectors-onchain-act
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsOnchainActionGet(sdk, {
@@ -228,7 +320,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.onchainActionExecute({
@@ -253,7 +347,9 @@ import { connectorsOnchainActionExecute } from "openapi/funcs/connectors-onchain
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsOnchainActionExecute(sdk, {
@@ -300,7 +396,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpList();
@@ -321,7 +419,9 @@ import { connectorsMcpList } from "openapi/funcs/connectors-mcp-list.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpList(sdk);
@@ -364,7 +464,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpSearch({
@@ -387,7 +489,9 @@ import { connectorsMcpSearch } from "openapi/funcs/connectors-mcp-search.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpSearch(sdk, {
@@ -432,7 +536,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpCategoriesList();
@@ -453,7 +559,9 @@ import { connectorsMcpCategoriesList } from "openapi/funcs/connectors-mcp-catego
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpCategoriesList(sdk);
@@ -495,7 +603,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpTagsList();
@@ -516,7 +626,9 @@ import { connectorsMcpTagsList } from "openapi/funcs/connectors-mcp-tags-list.js
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpTagsList(sdk);
@@ -558,7 +670,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpMetaGet();
@@ -579,7 +693,9 @@ import { connectorsMcpMetaGet } from "openapi/funcs/connectors-mcp-meta-get.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpMetaGet(sdk);
@@ -621,7 +737,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpGet({
@@ -644,7 +762,9 @@ import { connectorsMcpGet } from "openapi/funcs/connectors-mcp-get.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpGet(sdk, {
@@ -689,7 +809,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpActionsList({
@@ -712,7 +834,9 @@ import { connectorsMcpActionsList } from "openapi/funcs/connectors-mcp-actions-l
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpActionsList(sdk, {
@@ -757,7 +881,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpSpawnGet({
@@ -780,7 +906,9 @@ import { connectorsMcpSpawnGet } from "openapi/funcs/connectors-mcp-spawn-get.js
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpSpawnGet(sdk, {
@@ -825,7 +953,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpActionExecute({
@@ -850,7 +980,9 @@ import { connectorsMcpActionExecute } from "openapi/funcs/connectors-mcp-action-
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpActionExecute(sdk, {
@@ -897,7 +1029,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.connectors.mcpInspect({
@@ -923,7 +1057,9 @@ import { connectorsMcpInspect } from "openapi/funcs/connectors-mcp-inspect.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await connectorsMcpInspect(sdk, {
@@ -948,6 +1084,740 @@ run();
 | Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `request`                                                                                                                                                                      | [operations.McpInspectRequest](../../models/operations/mcp-inspect-request.md)                                                                                                 | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsCatalogGet
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_catalog_get" method="get" path="/accounts" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsCatalogGet();
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsCatalogGet } from "openapi/funcs/connectors-accounts-catalog-get.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsCatalogGet(sdk);
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsCatalogGet failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsCatalogGetRequest](../../models/operations/accounts-catalog-get-request.md)                                                                                | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsToolkitsList
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_toolkits_list" method="get" path="/accounts/toolkits" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsToolkitsList();
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsToolkitsList } from "openapi/funcs/connectors-accounts-toolkits-list.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsToolkitsList(sdk);
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsToolkitsList failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsToolkitsListRequest](../../models/operations/accounts-toolkits-list-request.md)                                                                            | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsToolkitActionsList
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_toolkit_actions_list" method="get" path="/accounts/toolkits/{toolkit}/actions" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsToolkitActionsList({
+    toolkit: "<value>",
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsToolkitActionsList } from "openapi/funcs/connectors-accounts-toolkit-actions-list.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsToolkitActionsList(sdk, {
+    toolkit: "<value>",
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsToolkitActionsList failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsToolkitActionsListRequest](../../models/operations/accounts-toolkit-actions-list-request.md)                                                               | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsList
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_list" method="get" path="/accounts/connections" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsList();
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsList } from "openapi/funcs/connectors-accounts-list.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsList(sdk);
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsList failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsListRequest](../../models/operations/accounts-list-request.md)                                                                                             | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsDisconnect
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_disconnect" method="delete" path="/accounts/connections" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsDisconnect({
+    toolkit: "<value>",
+    connectedAccountId: "<id>",
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsDisconnect } from "openapi/funcs/connectors-accounts-disconnect.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsDisconnect(sdk, {
+    toolkit: "<value>",
+    connectedAccountId: "<id>",
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsDisconnect failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsDisconnectRequest](../../models/operations/accounts-disconnect-request.md)                                                                                 | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsStatusGet
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_status_get" method="get" path="/accounts/status" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsStatusGet({
+    toolkit: "<value>",
+    connectedAccountId: "<id>",
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsStatusGet } from "openapi/funcs/connectors-accounts-status-get.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsStatusGet(sdk, {
+    toolkit: "<value>",
+    connectedAccountId: "<id>",
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsStatusGet failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsStatusGetRequest](../../models/operations/accounts-status-get-request.md)                                                                                  | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsConnect
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_connect" method="post" path="/accounts/connect" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsConnect({
+    body: {
+      "key": "<value>",
+      "key1": "<value>",
+      "key2": "<value>",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsConnect } from "openapi/funcs/connectors-accounts-connect.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsConnect(sdk, {
+    body: {
+      "key": "<value>",
+      "key1": "<value>",
+      "key2": "<value>",
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsConnect failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsConnectRequest](../../models/operations/accounts-connect-request.md)                                                                                       | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsGrant
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_grant" method="post" path="/accounts/grant" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsGrant({
+    body: {
+      "key": "<value>",
+      "key1": "<value>",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsGrant } from "openapi/funcs/connectors-accounts-grant.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsGrant(sdk, {
+    body: {
+      "key": "<value>",
+      "key1": "<value>",
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsGrant failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsGrantRequest](../../models/operations/accounts-grant-request.md)                                                                                           | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsRevoke
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_revoke" method="post" path="/accounts/revoke" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsRevoke({
+    body: {
+      "key": "<value>",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsRevoke } from "openapi/funcs/connectors-accounts-revoke.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsRevoke(sdk, {
+    body: {
+      "key": "<value>",
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsRevoke failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsRevokeRequest](../../models/operations/accounts-revoke-request.md)                                                                                         | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
+| `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
+| `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
+| `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
+| `options.serverURL`                                                                                                                                                            | *string*                                                                                                                                                                       | :heavy_minus_sign:                                                                                                                                                             | An optional server URL to use.                                                                                                                                                 |
+
+### Response
+
+**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+
+### Errors
+
+| Error Type             | Status Code            | Content Type           |
+| ---------------------- | ---------------------- | ---------------------- |
+| errors.SDKDefaultError | 4XX, 5XX               | \*/\*                  |
+
+## accountsExecute
+
+### Example Usage
+
+<!-- UsageSnippet language="typescript" operationID="accounts_execute" method="post" path="/accounts/execute" -->
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.connectors.accountsExecute({
+    body: {
+
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+```
+
+### Standalone function
+
+The standalone function version of this method:
+
+```typescript
+import { SDKCore } from "openapi/core.js";
+import { connectorsAccountsExecute } from "openapi/funcs/connectors-accounts-execute.js";
+
+// Use `SDKCore` for best tree-shaking performance.
+// You can create one instance of it to use across an application.
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const res = await connectorsAccountsExecute(sdk, {
+    body: {
+  
+    },
+  });
+  if (res.ok) {
+    const { value: result } = res;
+    console.log(result);
+  } else {
+    console.log("connectorsAccountsExecute failed:", res.error);
+  }
+}
+
+run();
+```
+
+### Parameters
+
+| Parameter                                                                                                                                                                      | Type                                                                                                                                                                           | Required                                                                                                                                                                       | Description                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `request`                                                                                                                                                                      | [operations.AccountsExecuteRequest](../../models/operations/accounts-execute-request.md)                                                                                       | :heavy_check_mark:                                                                                                                                                             | The request object to use for the request.                                                                                                                                     |
 | `options`                                                                                                                                                                      | RequestOptions                                                                                                                                                                 | :heavy_minus_sign:                                                                                                                                                             | Used to set various options for making HTTP requests.                                                                                                                          |
 | `options.fetchOptions`                                                                                                                                                         | [RequestInit](https://developer.mozilla.org/en-US/docs/Web/API/Request/Request#options)                                                                                        | :heavy_minus_sign:                                                                                                                                                             | Options that are passed to the underlying HTTP request. This can be used to inject extra headers for examples. All `Request` options, except `method` and `body`, are allowed. |
 | `options.retries`                                                                                                                                                              | [RetryConfig](../../lib/utils/retryconfig.md)                                                                                                                                  | :heavy_minus_sign:                                                                                                                                                             | Enables retrying HTTP requests under certain failure conditions.                                                                                                               |
