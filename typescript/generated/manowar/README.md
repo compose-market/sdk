@@ -26,6 +26,7 @@ indexing, and MCP/onchain connector execution.
   * [SDK Installation](#sdk-installation)
   * [Requirements](#requirements)
   * [SDK Example Usage](#sdk-example-usage)
+  * [Authentication](#authentication)
   * [Available Resources and Operations](#available-resources-and-operations)
   * [Standalone functions](#standalone-functions)
   * [Retries](#retries)
@@ -95,6 +96,8 @@ const sdk = new SDK();
 
 async function run() {
   const result = await sdk.agents.streamCreate({
+    keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  }, {
     walletAddress: "<value>",
     body: {
       message: "<value>",
@@ -109,6 +112,65 @@ run();
 ```
 <!-- End SDK Example Usage [usage] -->
 
+<!-- Start Authentication [security] -->
+## Authentication
+
+### Per-Client Security Schemes
+
+This SDK supports the following security scheme globally:
+
+| Name      | Type | Scheme      |
+| --------- | ---- | ----------- |
+| `keyAuth` | http | HTTP Bearer |
+
+To authenticate with the API the `keyAuth` parameter must be set when initializing the SDK client instance. For example:
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
+
+async function run() {
+  const result = await sdk.agents.responsesCreate({
+    walletAddress: "<value>",
+    body: {
+      "key": "<value>",
+      "key1": "<value>",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+
+```
+
+### Per-Operation Security Schemes
+
+Some operations in this SDK require the security scheme to be specified at the request level. For example:
+```typescript
+import { SDK } from "openapi";
+
+const sdk = new SDK();
+
+async function run() {
+  const result = await sdk.agents.streamCreate({}, {
+    walletAddress: "<value>",
+    body: {
+      message: "<value>",
+    },
+  });
+
+  console.log(result);
+}
+
+run();
+
+```
+<!-- End Authentication [security] -->
+
 <!-- Start Available Resources and Operations [operations] -->
 ## Available Resources and Operations
 
@@ -120,9 +182,12 @@ run();
 * [streamCreate](docs/sdks/agents/README.md#streamcreate)
 * [responsesCreate](docs/sdks/agents/README.md#responsescreate)
 * [runsStateGet](docs/sdks/agents/README.md#runsstateget)
+* [approvalDecide](docs/sdks/agents/README.md#approvaldecide)
+* [runStop](docs/sdks/agents/README.md#runstop)
 
 ### [Connectors](docs/sdks/connectors/README.md)
 
+* [catalogGet](docs/sdks/connectors/README.md#catalogget)
 * [onchainList](docs/sdks/connectors/README.md#onchainlist)
 * [onchainGet](docs/sdks/connectors/README.md#onchainget)
 * [onchainActionGet](docs/sdks/connectors/README.md#onchainactionget)
@@ -137,6 +202,16 @@ run();
 * [mcpSpawnGet](docs/sdks/connectors/README.md#mcpspawnget)
 * [mcpActionExecute](docs/sdks/connectors/README.md#mcpactionexecute)
 * [mcpInspect](docs/sdks/connectors/README.md#mcpinspect)
+* [accountsCatalogGet](docs/sdks/connectors/README.md#accountscatalogget)
+* [accountsToolkitsList](docs/sdks/connectors/README.md#accountstoolkitslist)
+* [accountsToolkitActionsList](docs/sdks/connectors/README.md#accountstoolkitactionslist)
+* [accountsList](docs/sdks/connectors/README.md#accountslist)
+* [accountsDisconnect](docs/sdks/connectors/README.md#accountsdisconnect)
+* [accountsStatusGet](docs/sdks/connectors/README.md#accountsstatusget)
+* [accountsConnect](docs/sdks/connectors/README.md#accountsconnect)
+* [accountsGrant](docs/sdks/connectors/README.md#accountsgrant)
+* [accountsRevoke](docs/sdks/connectors/README.md#accountsrevoke)
+* [accountsExecute](docs/sdks/connectors/README.md#accountsexecute)
 
 ### [Workflows](docs/sdks/workflows/README.md)
 
@@ -170,9 +245,22 @@ To read more about standalone functions, check [FUNCTIONS.md](./FUNCTIONS.md).
 
 <summary>Available standalone functions</summary>
 
+- [`agentsApprovalDecide`](docs/sdks/agents/README.md#approvaldecide)
 - [`agentsResponsesCreate`](docs/sdks/agents/README.md#responsescreate)
 - [`agentsRunsStateGet`](docs/sdks/agents/README.md#runsstateget)
+- [`agentsRunStop`](docs/sdks/agents/README.md#runstop)
 - [`agentsStreamCreate`](docs/sdks/agents/README.md#streamcreate)
+- [`connectorsAccountsCatalogGet`](docs/sdks/connectors/README.md#accountscatalogget)
+- [`connectorsAccountsConnect`](docs/sdks/connectors/README.md#accountsconnect)
+- [`connectorsAccountsDisconnect`](docs/sdks/connectors/README.md#accountsdisconnect)
+- [`connectorsAccountsExecute`](docs/sdks/connectors/README.md#accountsexecute)
+- [`connectorsAccountsGrant`](docs/sdks/connectors/README.md#accountsgrant)
+- [`connectorsAccountsList`](docs/sdks/connectors/README.md#accountslist)
+- [`connectorsAccountsRevoke`](docs/sdks/connectors/README.md#accountsrevoke)
+- [`connectorsAccountsStatusGet`](docs/sdks/connectors/README.md#accountsstatusget)
+- [`connectorsAccountsToolkitActionsList`](docs/sdks/connectors/README.md#accountstoolkitactionslist)
+- [`connectorsAccountsToolkitsList`](docs/sdks/connectors/README.md#accountstoolkitslist)
+- [`connectorsCatalogGet`](docs/sdks/connectors/README.md#catalogget)
 - [`connectorsMcpActionExecute`](docs/sdks/connectors/README.md#mcpactionexecute)
 - [`connectorsMcpActionsList`](docs/sdks/connectors/README.md#mcpactionslist)
 - [`connectorsMcpCategoriesList`](docs/sdks/connectors/README.md#mcpcategorieslist)
@@ -212,6 +300,8 @@ const sdk = new SDK();
 
 async function run() {
   const result = await sdk.agents.streamCreate({
+    keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  }, {
     walletAddress: "<value>",
     body: {
       message: "<value>",
@@ -255,6 +345,8 @@ const sdk = new SDK({
 
 async function run() {
   const result = await sdk.agents.streamCreate({
+    keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  }, {
     walletAddress: "<value>",
     body: {
       message: "<value>",
@@ -293,6 +385,8 @@ const sdk = new SDK();
 async function run() {
   try {
     const result = await sdk.agents.streamCreate({
+      keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+    }, {
       walletAddress: "<value>",
       body: {
         message: "<value>",
@@ -309,12 +403,12 @@ async function run() {
       console.log(error.headers);
 
       // Depending on the method different errors may be thrown
-      if (error instanceof errors.ErrorResponse) {
-        console.log(error.data$.error); // models.ErrorT
-        console.log(error.data$.code); // string
-        console.log(error.data$.message); // string
-        console.log(error.data$.timestamp); // string
-        console.log(error.data$.additionalProperties); // { [k: string]: any }
+      if (error instanceof errors.PaymentRequiredError) {
+        console.log(error.data$.x402Version); // number
+        console.log(error.data$.error); // string
+        console.log(error.data$.resource); // models.Resource
+        console.log(error.data$.accepts); // PaymentRequirements[]
+        console.log(error.data$.extensions); // { [k: string]: any }
       }
     }
   }
@@ -328,7 +422,7 @@ run();
 **Primary error:**
 * [`SDKError`](./src/models/errors/sdk-error.ts): The base class for HTTP error responses.
 
-<details><summary>Less common errors (7)</summary>
+<details><summary>Less common errors (8)</summary>
 
 <br />
 
@@ -341,7 +435,8 @@ run();
 
 
 **Inherit from [`SDKError`](./src/models/errors/sdk-error.ts)**:
-* [`ErrorResponse`](./src/models/errors/error-response.ts): Runtime error response. Status code `404`. Applicable to 5 of 25 methods.*
+* [`ErrorResponse`](./src/models/errors/error-response.ts): Runtime error response. Status code `404`. Applicable to 6 of 38 methods.*
+* [`PaymentRequiredError`](./src/models/errors/payment-required-error.ts): x402 payment challenge. Status code `402`. Applicable to 1 of 38 methods.*
 * [`ResponseValidationError`](./src/models/errors/response-validation-error.ts): Type mismatch between the data returned from the server and the structure expected by the SDK. See `error.rawValue` for the raw value and `error.pretty()` for a nicely formatted multi-line string.
 
 </details>
@@ -356,11 +451,11 @@ run();
 
 You can override the default server globally by passing a server name to the `server: keyof typeof ServerList` optional parameter when initializing the SDK client instance. The selected server will then be used as the default on the operations that use it. This table lists the names associated with the available servers:
 
-| Name          | Server                              | Description                                                              |
-| ------------- | ----------------------------------- | ------------------------------------------------------------------------ |
-| `compose-api` | `https://api.compose.market`        | Production API gateway for public agent and workflow execution endpoints |
-| `connectors`  | `https://connectors.compose.market` | Production connectors Worker endpoint                                    |
-| `local`       | `http://127.0.0.1:8787`             | Local manowar development endpoint                                       |
+| Name          | Server                              | Description                                                                   |
+| ------------- | ----------------------------------- | ----------------------------------------------------------------------------- |
+| `compose-api` | `https://runtime.compose.market`    | Production Runtime service for public agent and workflow execution endpoints  |
+| `connectors`  | `https://connectors.compose.market` | Production Connectors Worker endpoint (`/`, `/mcps`, `/accounts`, `/onchain`) |
+| `local`       | `http://127.0.0.1:8787`             | Local manowar development endpoint                                            |
 
 #### Example
 
@@ -369,6 +464,7 @@ import { SDK } from "openapi";
 
 const sdk = new SDK({
   server: "compose-api",
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
 });
 
 async function run() {
@@ -403,7 +499,8 @@ The default server can also be overridden globally by passing a URL to the `serv
 import { SDK } from "openapi";
 
 const sdk = new SDK({
-  serverURL: "https://api.compose.market",
+  serverURL: "https://runtime.compose.market",
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
 });
 
 async function run() {
@@ -441,12 +538,14 @@ const sdk = new SDK();
 
 async function run() {
   const result = await sdk.agents.streamCreate({
+    keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  }, {
     walletAddress: "<value>",
     body: {
       message: "<value>",
     },
   }, {
-    serverURL: "https://api.compose.market",
+    serverURL: "https://runtime.compose.market",
   });
 
   console.log(result);

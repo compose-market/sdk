@@ -1,43 +1,44 @@
 export declare class EncodingError extends Error {
     constructor(message: string);
 }
+export type CharEncoding = "percent" | "percentExceptReserved" | "none";
 export declare function encodeMatrix(key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string | undefined;
 export declare function encodeLabel(key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string | undefined;
 type FormEncoder = (key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }) => string | undefined;
 export declare const encodeForm: FormEncoder;
 export declare const encodeSpaceDelimited: FormEncoder;
 export declare const encodePipeDelimited: FormEncoder;
 export declare function encodeBodyForm(key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string;
 export declare function encodeDeepObject(key: string, value: unknown, options?: {
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string | undefined;
 export declare function encodeDeepObjectObject(key: string, value: unknown, options?: {
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string | undefined;
 export declare function encodeJSON(key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
 }): string | undefined;
 export declare const encodeSimple: (key: string, value: unknown, options?: {
     explode?: boolean;
-    charEncoding?: "none" | "percent";
+    charEncoding?: CharEncoding;
 } | undefined) => string | undefined;
 export declare function queryJoin(...args: (string | undefined)[]): string;
 type QueryEncoderOptions = {
     explode?: boolean;
-    charEncoding?: "percent" | "none";
+    charEncoding?: CharEncoding;
     allowEmptyValue?: string[];
 };
 type QueryEncoder = (key: string, value: unknown, options?: QueryEncoderOptions) => string | undefined;

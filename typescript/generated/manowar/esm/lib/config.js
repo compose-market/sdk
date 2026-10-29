@@ -7,7 +7,7 @@ import { pathToFunc } from "./url.js";
  */
 export const ServerComposeApi = "compose-api";
 /**
- * Production connectors Worker endpoint
+ * Production Connectors Worker endpoint (`/`, `/mcps`, `/accounts`, `/onchain`)
  */
 export const ServerConnectors = "connectors";
 /**
@@ -18,7 +18,7 @@ export const ServerLocal = "local";
  * Contains the list of servers available to the SDK
  */
 export const ServerList = {
-    [ServerComposeApi]: "https://api.compose.market",
+    [ServerComposeApi]: "https://runtime.compose.market",
     [ServerConnectors]: "https://connectors.compose.market",
     [ServerLocal]: "http://127.0.0.1:8787",
 };
@@ -34,9 +34,9 @@ export function serverURLFromOptions(options) {
 }
 export const SDK_METADATA = {
     language: "typescript",
-    openapiDocVersion: "0.8.26",
-    sdkVersion: "0.8.26",
-    genVersion: "2.918.3",
-    userAgent: "speakeasy-sdk/typescript 0.8.26 2.918.3 0.8.19 openapi",
+    openapiDocVersion: "0.8.53",
+    sdkVersion: "0.8.53",
+    genVersion: "2.960.8",
+    userAgent: "speakeasy-sdk/typescript 0.8.53 2.960.8 0.8.41 openapi",
 };
 //# sourceMappingURL=config.js.map

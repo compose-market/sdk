@@ -1,6 +1,6 @@
 {
   "name": "openapi",
-  "version": "0.8.26",
+  "version": "0.8.53",
   "author": "Speakeasy",
   "type": "module",
   "main": "./esm/index.js",
@@ -44,7 +44,7 @@
   },
   "sideEffects": false,
   "scripts": {
-    "lint": "oxlint --max-warnings=0 --deny-warnings src/**/*.ts src/**/*.tsx",
+    "lint": "oxlint --max-warnings=0 --deny-warnings --no-error-on-unmatched-pattern src",
     "build": "tsgo",
     "prepublishOnly": "npm run build"
   },
@@ -55,6 +55,6 @@
     "typescript": "~5.8.3"
   },
   "dependencies": {
-    "zod": "^3.25.65 || ^4.0.0"
+    "zod": "^3.25.65 || ^4.6.6"
   }
 }

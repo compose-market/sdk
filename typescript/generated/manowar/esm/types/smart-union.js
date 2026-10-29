@@ -13,26 +13,31 @@ import { startCountingUnrecognized } from "./unrecognized.js";
 export function smartUnion(options) {
     return z.pipe(z.unknown(), z.transform((input, ctx) => {
         const candidates = [];
-        const errors = options.map(() => []);
+        const errors = [];
         const parentUnrecognizedCtr = startCountingUnrecognized();
         const parentZeroDefaultCtr = startCountingDefaultToZeroValue();
         // Filter out invalid options
-        for (const [i, option] of options.entries()) {
+        for (const option of options) {
             const unrecognizedCtr = startCountingUnrecognized();
             const zeroDefaultCtr = startCountingDefaultToZeroValue();
-            const result = option.safeParse(input);
+            const result = option._zod.run({ value: input, issues: [] }, {
+                async: false,
+            });
+            if (result instanceof Promise) {
+                throw new z.core.$ZodAsyncError();
+            }
             const inexactCount = unrecognizedCtr.end();
             const zeroDefaultCount = zeroDefaultCtr.end();
-            if (result.success) {
+            if (result.issues.length === 0) {
                 candidates.push({
-                    data: result.data,
+                    data: result.value,
                     inexactCount,
                     zeroDefaultCount,
                     fieldCount: -1, // We'll count this later if needed
                 });
                 continue;
             }
-            errors[i].push(...result.error.issues);
+            errors.push(result.issues);
         }
         // No valid options
         if (candidates.length === 0) {
@@ -41,9 +46,9 @@ export function smartUnion(options) {
             ctx.issues.push({
                 input: input,
                 code: "invalid_union",
-                errors: errors,
+                errors: errors.map(issues => issues.map(issue => z.core.util.finalizeIssue(issue, {}, z.core.config()))),
             });
-            return z.NEVER;
+            return undefined;
         }
         let best = candidates[0];
         // Find the best option

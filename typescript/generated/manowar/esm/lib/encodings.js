@@ -9,6 +9,20 @@ export class EncodingError extends Error {
         this.name = "EncodingError";
     }
 }
+const reservedEscapes = /%(2[346bcf]|3[abdf]|40|5[bd])/gi;
+function encodeKeyChars(v, charEncoding) {
+    return encodeChars(v, charEncoding === "percentExceptReserved" ? "percent" : charEncoding);
+}
+function encodeChars(v, charEncoding) {
+    switch (charEncoding) {
+        case "percent":
+            return encodeURIComponent(v);
+        case "percentExceptReserved":
+            return encodeURIComponent(v).replace(reservedEscapes, (m) => decodeURIComponent(m));
+        default:
+            return v;
+    }
+}
 export function encodeMatrix(key, value, options) {
     let out = "";
     const pairs = options?.explode
@@ -18,7 +32,7 @@ export function encodeMatrix(key, value, options) {
         return;
     }
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     const encodeValue = (v) => encodeString(serializeValue(v));
     pairs.forEach(([pk, pv]) => {
@@ -42,7 +56,7 @@ export function encodeMatrix(key, value, options) {
         if (encValue == null) {
             return;
         }
-        const keyPrefix = encodeString(pk);
+        const keyPrefix = encodeKeyChars(pk, options?.charEncoding);
         tmp = `${keyPrefix}=${encValue}`;
         // trim trailing '=' if value was empty
         if (tmp === `${keyPrefix}=`) {
@@ -65,7 +79,7 @@ export function encodeLabel(key, value, options) {
         return;
     }
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     const encodeValue = (v) => encodeString(serializeValue(v));
     pairs.forEach(([pk, pv]) => {
@@ -84,7 +98,7 @@ export function encodeLabel(key, value, options) {
         }
         else {
             const k = options?.explode && isPlainObject(value)
-                ? `${encodeString(pk)}=`
+                ? `${encodeKeyChars(pk, options?.charEncoding)}=`
                 : "";
             encValue = `${k}${encodeValue(pv)}`;
         }
@@ -102,7 +116,7 @@ function formEncoder(sep) {
             return;
         }
         const encodeString = (v) => {
-            return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+            return encodeChars(v, options?.charEncoding);
         };
         const encodeValue = (v) => encodeString(serializeValue(v));
         const encodedSep = encodeString(sep);
@@ -126,7 +140,7 @@ function formEncoder(sep) {
             if (encValue == null) {
                 return;
             }
-            tmp = `${encodeString(pk)}=${encValue}`;
+            tmp = `${encodeKeyChars(pk, options?.charEncoding)}=${encValue}`;
             // If we end up with the nothing then skip forward
             if (!tmp || tmp === "=") {
                 return;
@@ -145,7 +159,7 @@ export function encodeBodyForm(key, value, options) {
         ? explode(key, value)
         : [[key, value]];
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     const encodeValue = (v) => encodeString(serializeValue(v));
     pairs.forEach(([pk, pv]) => {
@@ -163,7 +177,7 @@ export function encodeBodyForm(key, value, options) {
         else {
             encValue = `${encodeValue(pv)}`;
         }
-        tmp = `${encodeString(pk)}=${encValue}`;
+        tmp = `${encodeKeyChars(pk, options?.charEncoding)}=${encValue}`;
         // If we end up with the nothing then skip forward
         if (!tmp || tmp === "=") {
             return;
@@ -187,7 +201,7 @@ export function encodeDeepObjectObject(key, value, options) {
     }
     let out = "";
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     if (!isPlainObject(value)) {
         throw new EncodingError(`Expected parameter '${key}' to be an object.`);
@@ -204,7 +218,7 @@ export function encodeDeepObjectObject(key, value, options) {
         }
         const pairs = Array.isArray(cv) ? cv : [cv];
         const encoded = mapDefined(pairs, (v) => {
-            return `${encodeString(pk)}=${encodeString(serializeValue(v))}`;
+            return `${encodeKeyChars(pk, options?.charEncoding)}=${encodeString(serializeValue(v))}`;
         })?.join("&");
         out += encoded == null ? "" : `&${encoded}`;
     });
@@ -215,10 +229,12 @@ export function encodeJSON(key, value, options) {
         return;
     }
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     const encVal = encodeString(JSON.stringify(value, jsonReplacer));
-    return options?.explode ? encVal : `${encodeString(key)}=${encVal}`;
+    return options?.explode
+        ? encVal
+        : `${encodeKeyChars(key, options?.charEncoding)}=${encVal}`;
 }
 export const encodeSimple = (key, value, options) => {
     let out = "";
@@ -229,7 +245,7 @@ export const encodeSimple = (key, value, options) => {
         return;
     }
     const encodeString = (v) => {
-        return options?.charEncoding === "percent" ? encodeURIComponent(v) : v;
+        return encodeChars(v, options?.charEncoding);
     };
     const encodeValue = (v) => encodeString(serializeValue(v));
     pairs.forEach(([pk, pv]) => {

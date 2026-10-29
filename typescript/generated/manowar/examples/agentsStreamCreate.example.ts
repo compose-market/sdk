@@ -17,6 +17,8 @@ const sdk = new SDK();
 
 async function main() {
   const result = await sdk.agents.streamCreate({
+    keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+  }, {
     walletAddress: "<value>",
     body: {
       message: "<value>",

@@ -1,3 +1,4 @@
+import * as models from "../models/index.js";
 type OAuth2PasswordFlow = {
     username: string;
     password: string;
@@ -77,5 +78,7 @@ type SecurityInputCustom = {
 };
 export type SecurityInput = SecurityInputBasic | SecurityInputBearer | SecurityInputAPIKey | SecurityInputOAuth2 | SecurityInputOAuth2ClientCredentials | SecurityInputOAuth2PasswordCredentials | SecurityInputOIDC | SecurityInputCustom;
 export declare function resolveSecurity(...options: SecurityInput[][]): SecurityState | null;
+export declare function resolveGlobalSecurity(security: Partial<models.Security> | null | undefined, allowedFields?: number[]): SecurityState | null;
+export declare function extractSecurity<T extends string | Record<string, unknown>>(sec: T | (() => Promise<T>) | undefined): Promise<T | undefined>;
 export {};
 //# sourceMappingURL=security.d.ts.map
