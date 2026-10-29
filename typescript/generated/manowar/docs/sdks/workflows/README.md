@@ -19,7 +19,9 @@
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.execute({
@@ -46,7 +48,9 @@ import { workflowsExecute } from "openapi/funcs/workflows-execute.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsExecute(sdk, {
@@ -96,7 +100,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.streamCreate({
@@ -122,7 +128,9 @@ import { workflowsStreamCreate } from "openapi/funcs/workflows-stream-create.js"
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsStreamCreate(sdk, {
@@ -170,7 +178,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.stop({
@@ -194,7 +204,9 @@ import { workflowsStop } from "openapi/funcs/workflows-stop.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsStop(sdk, {
@@ -241,7 +253,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.runsStateGet({
@@ -265,7 +279,9 @@ import { workflowsRunsStateGet } from "openapi/funcs/workflows-runs-state-get.js
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsRunsStateGet(sdk, {
@@ -312,7 +328,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.runsApprovalSignal({
@@ -340,7 +358,9 @@ import { workflowsRunsApprovalSignal } from "openapi/funcs/workflows-runs-approv
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsRunsApprovalSignal(sdk, {
@@ -390,7 +410,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workflows.runAlias({
@@ -416,7 +438,9 @@ import { workflowsRunAlias } from "openapi/funcs/workflows-run-alias.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workflowsRunAlias(sdk, {
