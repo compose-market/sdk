@@ -15,7 +15,9 @@
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workspace.index({
@@ -53,7 +55,9 @@ import { workspaceIndex } from "openapi/funcs/workspace-index.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workspaceIndex(sdk, {
@@ -112,7 +116,9 @@ run();
 ```typescript
 import { SDK } from "openapi";
 
-const sdk = new SDK();
+const sdk = new SDK({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const result = await sdk.workspace.search({
@@ -138,7 +144,9 @@ import { workspaceSearch } from "openapi/funcs/workspace-search.js";
 
 // Use `SDKCore` for best tree-shaking performance.
 // You can create one instance of it to use across an application.
-const sdk = new SDKCore();
+const sdk = new SDKCore({
+  keyAuth: "<YOUR_BEARER_TOKEN_HERE>",
+});
 
 async function run() {
   const res = await workspaceSearch(sdk, {
