@@ -8,6 +8,7 @@ import * as types from "../types/primitives.js";
 export const PaymentRequirementsScheme = {
     Exact: "exact",
     Upto: "upto",
+    BatchSettlement: "batch-settlement",
 };
 /** @internal */
 export const PaymentRequirementsScheme$inboundSchema = openEnums.inboundSchema(PaymentRequirementsScheme);

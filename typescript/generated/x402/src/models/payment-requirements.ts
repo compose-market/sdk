@@ -13,6 +13,7 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
 export const PaymentRequirementsScheme = {
   Exact: "exact",
   Upto: "upto",
+  BatchSettlement: "batch-settlement",
 } as const;
 export type PaymentRequirementsScheme = OpenEnum<
   typeof PaymentRequirementsScheme

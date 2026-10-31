@@ -5,6 +5,7 @@ import { SDKValidationError } from "./errors/sdk-validation-error.js";
 export declare const PaymentRequirementsScheme: {
     readonly Exact: "exact";
     readonly Upto: "upto";
+    readonly BatchSettlement: "batch-settlement";
 };
 export type PaymentRequirementsScheme = OpenEnum<typeof PaymentRequirementsScheme>;
 export type PaymentRequirements = {
