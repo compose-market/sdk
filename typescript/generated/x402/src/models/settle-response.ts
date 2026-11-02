@@ -19,6 +19,7 @@ export type SettleResponse = {
    * Non-negative integer amount in USDC atomic units.
    */
   amount?: string | undefined;
+  extra?: { [k: string]: any } | undefined;
 };
 
 /** @internal */
@@ -33,6 +34,7 @@ export const SettleResponse$inboundSchema: z.ZodMiniType<
   transaction: types.optional(types.string()),
   network: types.optional(types.string()),
   amount: types.optional(types.string()),
+  extra: types.optional(z.record(z.string(), z.any())),
 });
 
 export function settleResponseFromJSON(

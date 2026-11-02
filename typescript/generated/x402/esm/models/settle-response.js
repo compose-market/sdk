@@ -13,6 +13,7 @@ export const SettleResponse$inboundSchema = z.object({
     transaction: types.optional(types.string()),
     network: types.optional(types.string()),
     amount: types.optional(types.string()),
+    extra: types.optional(z.record(z.string(), z.any())),
 });
 export function settleResponseFromJSON(jsonString) {
     return safeParse(jsonString, (x) => SettleResponse$inboundSchema.parse(JSON.parse(x)), `Failed to parse 'SettleResponse' from JSON`);

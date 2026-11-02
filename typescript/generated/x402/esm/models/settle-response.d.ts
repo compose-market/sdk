@@ -12,6 +12,9 @@ export type SettleResponse = {
      * Non-negative integer amount in USDC atomic units.
      */
     amount?: string | undefined;
+    extra?: {
+        [k: string]: any;
+    } | undefined;
 };
 /** @internal */
 export declare const SettleResponse$inboundSchema: z.ZodMiniType<SettleResponse, unknown>;
