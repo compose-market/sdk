@@ -7,5 +7,5 @@ import { SDKValidationError } from "../models/errors/sdk-validation-error.js";
 import * as models from "../models/index.js";
 import { APIPromise } from "../types/async.js";
 import { Result } from "../types/fp.js";
-export declare function x402ChainsList(client: SDKCore, options?: RequestOptions): APIPromise<Result<models.FacilitatorNetworksResponse, SDKError | ResponseValidationError | ConnectionError | RequestAbortedError | RequestTimeoutError | InvalidRequestError | UnexpectedClientError | SDKValidationError>>;
+export declare function x402ChainsList(client: SDKCore, options?: RequestOptions): APIPromise<Result<models.FacilitatorChainsResponse, SDKError | ResponseValidationError | ConnectionError | RequestAbortedError | RequestTimeoutError | InvalidRequestError | UnexpectedClientError | SDKValidationError>>;
 //# sourceMappingURL=x402-chains-list.d.ts.map

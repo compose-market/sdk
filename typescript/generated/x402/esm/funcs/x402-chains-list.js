@@ -54,7 +54,7 @@ async function $do(client, options) {
         return [doResult, { status: "request-error", request: req }];
     }
     const response = doResult.value;
-    const [result] = await M.match(M.json(200, models.FacilitatorNetworksResponse$inboundSchema), M.fail("4XX"), M.fail("5XX"))(response, req);
+    const [result] = await M.match(M.json(200, models.FacilitatorChainsResponse$inboundSchema), M.fail("4XX"), M.fail("5XX"))(response, req);
     if (!result.ok) {
         return [result, { status: "complete", request: req, response }];
     }
