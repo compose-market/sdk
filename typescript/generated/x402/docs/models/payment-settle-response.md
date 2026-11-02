@@ -1,0 +1,34 @@
+# PaymentSettleResponse
+
+## Example Usage
+
+```typescript
+import { PaymentSettleResponse } from "openapi/models";
+
+let value: PaymentSettleResponse = {
+  paymentIntentId: "<id>",
+  network: "eip155:43113",
+  maxAmountWei: "1000000",
+  finalAmountWei: "1000000",
+  status: "queued",
+  providerAmountWei: "1000000",
+  platformFeeWei: "1000000",
+};
+```
+
+## Fields
+
+| Field                                                                                  | Type                                                                                   | Required                                                                               | Description                                                                            | Example                                                                                |
+| -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `paymentIntentId`                                                                      | *string*                                                                               | :heavy_check_mark:                                                                     | N/A                                                                                    |                                                                                        |
+| `network`                                                                              | *string*                                                                               | :heavy_check_mark:                                                                     | N/A                                                                                    | **Example 1:** eip155:43113<br/>**Example 2:** solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1 |
+| `maxAmountWei`                                                                         | *string*                                                                               | :heavy_check_mark:                                                                     | Non-negative integer amount in USDC atomic units.                                      | 1000000                                                                                |
+| `finalAmountWei`                                                                       | *string*                                                                               | :heavy_check_mark:                                                                     | Non-negative integer amount in USDC atomic units.                                      | 1000000                                                                                |
+| `status`                                                                               | [models.PaymentIntentStatus](../models/payment-intent-status.md)                       | :heavy_check_mark:                                                                     | N/A                                                                                    |                                                                                        |
+| `meterSubject`                                                                         | *string*                                                                               | :heavy_minus_sign:                                                                     | N/A                                                                                    |                                                                                        |
+| `lineItems`                                                                            | Record<string, *any*>[]                                                                | :heavy_minus_sign:                                                                     | N/A                                                                                    |                                                                                        |
+| `providerAmountWei`                                                                    | *string*                                                                               | :heavy_minus_sign:                                                                     | Non-negative integer amount in USDC atomic units.                                      | 1000000                                                                                |
+| `platformFeeWei`                                                                       | *string*                                                                               | :heavy_minus_sign:                                                                     | Non-negative integer amount in USDC atomic units.                                      | 1000000                                                                                |
+| `txHash`                                                                               | *string*                                                                               | :heavy_minus_sign:                                                                     | N/A                                                                                    |                                                                                        |
+| `confirmedAt`                                                                          | *number*                                                                               | :heavy_minus_sign:                                                                     | N/A                                                                                    |                                                                                        |
+| `additionalProperties`                                                                 | Record<string, *any*>                                                                  | :heavy_minus_sign:                                                                     | N/A                                                                                    |                                                                                        |
