@@ -23,6 +23,7 @@ import * as errors from "../models/errors/index.js";
 import { ResponseValidationError } from "../models/errors/response-validation-error.js";
 import { SDKError } from "../models/errors/sdk-error.js";
 import { SDKValidationError } from "../models/errors/sdk-validation-error.js";
+import * as models from "../models/index.js";
 import * as operations from "../models/operations/index.js";
 import { APICall, APIPromise } from "../types/async.js";
 import { Result } from "../types/fp.js";
@@ -33,7 +34,7 @@ export function paymentsSettle(
   options?: RequestOptions,
 ): APIPromise<
   Result<
-    { [k: string]: any },
+    models.PaymentSettleResponse,
     | errors.ErrorResponse
     | SDKError
     | ResponseValidationError
@@ -59,7 +60,7 @@ async function $do(
 ): Promise<
   [
     Result<
-      { [k: string]: any },
+      models.PaymentSettleResponse,
       | errors.ErrorResponse
       | SDKError
       | ResponseValidationError
@@ -142,7 +143,7 @@ async function $do(
   };
 
   const [result] = await M.match<
-    { [k: string]: any },
+    models.PaymentSettleResponse,
     | errors.ErrorResponse
     | SDKError
     | ResponseValidationError
@@ -153,7 +154,7 @@ async function $do(
     | UnexpectedClientError
     | SDKValidationError
   >(
-    M.json(200, z.record(z.string(), z.any())),
+    M.json(200, models.PaymentSettleResponse$inboundSchema),
     M.jsonErr(400, errors.ErrorResponse$inboundSchema),
     M.fail("4XX"),
     M.fail("5XX"),
