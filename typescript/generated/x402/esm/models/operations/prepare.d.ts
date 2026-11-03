@@ -16,9 +16,7 @@ export type PrepareResponse = {
     headers: {
         [k: string]: Array<string>;
     };
-    result: {
-        [k: string]: any;
-    };
+    result: models.PaymentPrepareResponse;
 };
 /** @internal */
 export type PrepareSecurity$Outbound = {

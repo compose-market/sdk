@@ -37,7 +37,7 @@ export function prepareRequestToJSON(prepareRequest) {
 /** @internal */
 export const PrepareResponse$inboundSchema = z.pipe(z.object({
     Headers: z._default(z.record(z.string(), z.array(z.string())), {}),
-    Result: z.record(z.string(), z.any()),
+    Result: models.PaymentPrepareResponse$inboundSchema,
 }), z.transform((v) => {
     return remap$(v, {
         "Headers": "headers",
