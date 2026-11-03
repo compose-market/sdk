@@ -23,7 +23,7 @@ export class X402 extends ClientSDK {
 
   async chainsList(
     options?: RequestOptions,
-  ): Promise<models.FacilitatorNetworksResponse> {
+  ): Promise<models.FacilitatorChainsResponse> {
     return unwrapAsync(x402ChainsList(
       this,
       options,

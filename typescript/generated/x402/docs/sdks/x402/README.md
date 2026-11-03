@@ -133,7 +133,7 @@ run();
 
 ### Response
 
-**Promise\<[models.FacilitatorNetworksResponse](../../models/facilitator-networks-response.md)\>**
+**Promise\<[models.FacilitatorChainsResponse](../../models/facilitator-chains-response.md)\>**
 
 ### Errors
 
