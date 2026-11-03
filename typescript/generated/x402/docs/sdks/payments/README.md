@@ -164,7 +164,7 @@ run();
 
 ### Response
 
-**Promise\<[{ [k: string]: any }](../../models/.md)\>**
+**Promise\<[models.PaymentSettleResponse](../../models/payment-settle-response.md)\>**
 
 ### Errors
 

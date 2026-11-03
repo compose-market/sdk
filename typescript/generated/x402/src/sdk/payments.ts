@@ -28,7 +28,7 @@ export class Payments extends ClientSDK {
   async settle(
     request: operations.SettleRequest,
     options?: RequestOptions,
-  ): Promise<{ [k: string]: any }> {
+  ): Promise<models.PaymentSettleResponse> {
     return unwrapAsync(paymentsSettle(
       this,
       request,
