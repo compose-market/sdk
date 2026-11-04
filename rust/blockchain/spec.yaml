@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Blockchain
-  version: 0.8.26
+  version: 0.8.53
   summary: Manowar contract and Solana program builder contracts.
   description: |
     Canonical schema contract for the Compose Manowar product blockchain layer.
