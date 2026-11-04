@@ -14,7 +14,7 @@ let value: KeyRecord = {
   budgetRemaining: "1000000",
   createdAt: 350552,
   expiresAt: 189156,
-  network: "eip155:43114",
+  network: "<value>",
 };
 ```
 

@@ -17,16 +17,16 @@ let value: PrepareResponse = {
     ],
   },
   result: {
-    "key": "<value>",
-    "key1": "<value>",
-    "key2": "<value>",
+    paymentIntentId: "<id>",
+    maxAmountWei: "1000000",
+    status: "queued",
   },
 };
 ```
 
 ## Fields
 
-| Field                      | Type                       | Required                   | Description                |
-| -------------------------- | -------------------------- | -------------------------- | -------------------------- |
-| `headers`                  | Record<string, *string*[]> | :heavy_check_mark:         | N/A                        |
-| `result`                   | Record<string, *any*>      | :heavy_check_mark:         | N/A                        |
+| Field                                                                     | Type                                                                      | Required                                                                  | Description                                                               |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `headers`                                                                 | Record<string, *string*[]>                                                | :heavy_check_mark:                                                        | N/A                                                                       |
+| `result`                                                                  | [models.PaymentPrepareResponse](../../models/payment-prepare-response.md) | :heavy_check_mark:                                                        | N/A                                                                       |

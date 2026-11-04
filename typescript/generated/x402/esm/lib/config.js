@@ -29,9 +29,9 @@ export function serverURLFromOptions(options) {
 }
 export const SDK_METADATA = {
     language: "typescript",
-    openapiDocVersion: "0.8.26",
-    sdkVersion: "0.8.26",
-    genVersion: "2.918.3",
-    userAgent: "speakeasy-sdk/typescript 0.8.26 2.918.3 0.8.19 openapi",
+    openapiDocVersion: "0.8.53",
+    sdkVersion: "0.8.53",
+    genVersion: "2.931.0",
+    userAgent: "speakeasy-sdk/typescript 0.8.53 2.931.0 0.8.28 openapi",
 };
 //# sourceMappingURL=config.js.map

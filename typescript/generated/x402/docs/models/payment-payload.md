@@ -8,11 +8,11 @@ import { PaymentPayload } from "openapi/models";
 let value: PaymentPayload = {
   x402Version: 2,
   accepted: {
-    scheme: "upto",
+    scheme: "batch-settlement",
     network: "eip155:43113",
     amount: "1000000",
-    asset: "0x1111111111111111111111111111111111111111",
-    payTo: "0x1111111111111111111111111111111111111111",
+    asset: "<value>",
+    payTo: "<value>",
     maxTimeoutSeconds: 143115,
   },
   payload: "<value>",

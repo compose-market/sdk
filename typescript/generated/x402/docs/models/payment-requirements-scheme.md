@@ -13,5 +13,5 @@ let value: PaymentRequirementsScheme = "exact";
 ## Values
 
 ```typescript
-"exact" | "upto" | Unrecognized<string>
+"exact" | "upto" | "batch-settlement" | Unrecognized<string>
 ```
