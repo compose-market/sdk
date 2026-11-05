@@ -13,7 +13,7 @@ build = "build.rs"
 base64.workspace = true
 bytes.workspace = true
 chrono.workspace = true
-compose-core = { package = "compose-market-core", path = "../core", version = "0.8.26" }
+compose-core = { package = "compose-market-core", path = "../core", version = "0.8.53" }
 futures-core.workspace = true
 progenitor-client.workspace = true
 rand.workspace = true
@@ -25,4 +25,4 @@ serde_urlencoded.workspace = true
 uuid.workspace = true
 
 [build-dependencies]
-compose-core = { package = "compose-market-core", path = "../core", version = "0.8.26", features = ["codegen"] }
+compose-core = { package = "compose-market-core", path = "../core", version = "0.8.53", features = ["codegen"] }

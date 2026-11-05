@@ -2,19 +2,19 @@
 openapi: 3.1.0
 info:
   title: Compose Manowar
-  version: 0.8.26
+  version: 0.8.53
   summary: Agent, workflow, workspace, connector, and MCP execution contracts.
   description: |
     Canonical contract for Compose manowar loops: agents, workflows, workspace
     indexing, and MCP/onchain connector execution.
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
-- url: https://api.compose.market
+- url: https://runtime.compose.market
   x-speakeasy-server-id: compose-api
   description: Production API gateway for public agent and workflow execution endpoints
 - url: https://connectors.compose.market
   x-speakeasy-server-id: connectors
-  description: Production connectors Worker endpoint
+  description: Production Connectors Worker endpoint (`/`, `/mcps`, `/accounts`, `/onchain`)
 - url: http://127.0.0.1:8787
   x-speakeasy-server-id: local
   description: Local manowar development endpoint
@@ -27,18 +27,23 @@ security: []
 paths:
   "/agent/{walletAddress}/stream":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public agent execution.
     post:
       tags:
       - agents
       operationId: stream_create
+      security:
+      - KeyAuth: []
+      - X402Payment: []
       parameters:
       - "$ref": "#/components/parameters/WalletAddressPath"
       - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
       - "$ref": "#/components/parameters/SessionActiveHeader"
       - "$ref": "#/components/parameters/SessionBudgetRemainingHeader"
+      - "$ref": "#/components/parameters/NetworkHeaderOptional"
+      - "$ref": "#/components/parameters/RunIdHeaderOptional"
       requestBody:
         required: true
         content:
@@ -47,20 +52,26 @@ paths:
               "$ref": "#/components/schemas/AgentStreamRequest"
       responses:
         '200':
-          description: Agent SSE stream carrying thinking, text, tool, error, and
-            done frames.
+          description: Agent SSE stream carrying `model.*` model-stream events
+            (text, reasoning, tool-argument, asset deltas) and `activity.*`
+            agent lifecycle events (run, thinking, tool, plan, connector,
+            selection, child, conclave, error).
           headers:
             x-run-id:
               "$ref": "#/components/headers/RunId"
+            PAYMENT-RESPONSE:
+              "$ref": "#/components/headers/PaymentResponse"
           content:
             text/event-stream:
               schema:
                 "$ref": "#/components/schemas/EventStream"
+        '402':
+          "$ref": "#/components/responses/PaymentRequiredResponse"
         '404':
           "$ref": "#/components/responses/ErrorResponse"
   "/agent/{walletAddress}/responses":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public agent execution.
     post:
@@ -86,7 +97,7 @@ paths:
                 additionalProperties: true
   "/agent/{walletAddress}/runs/{runId}/state":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public agent run state.
     get:
@@ -112,9 +123,70 @@ paths:
                 additionalProperties: true
         '404':
           "$ref": "#/components/responses/ErrorResponse"
+  "/agent/{walletAddress}/runs/{runId}/approval":
+    servers:
+    - url: https://runtime.compose.market
+      x-speakeasy-server-id: compose-api
+      description: Production API gateway for agent plan approval decisions.
+    post:
+      tags:
+      - agents
+      operationId: approval_decide
+      parameters:
+      - "$ref": "#/components/parameters/WalletAddressPath"
+      - "$ref": "#/components/parameters/RunIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              "$ref": "#/components/schemas/AgentApprovalRequest"
+      responses:
+        '200':
+          description: Agent plan approval decision accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+        '404':
+          "$ref": "#/components/responses/ErrorResponse"
+  "/agent/{walletAddress}/runs/{runId}/stop":
+    servers:
+    - url: https://runtime.compose.market
+      x-speakeasy-server-id: compose-api
+      description: Production API gateway for agent run cancellation.
+    post:
+      tags:
+      - agents
+      operationId: run_stop
+      parameters:
+      - "$ref": "#/components/parameters/WalletAddressPath"
+      - "$ref": "#/components/parameters/RunIdPath"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                threadId:
+                  type: string
+      responses:
+        '200':
+          description: Agent run cancellation accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - stopped
+                properties:
+                  stopped:
+                    type: boolean
   "/workflow/execute":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow execution.
     post:
@@ -148,7 +220,7 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
   "/workflow/{walletAddress}/stream":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow execution.
     post:
@@ -180,7 +252,7 @@ paths:
                 "$ref": "#/components/schemas/WorkflowEventStream"
   "/workflow/{walletAddress}/stop":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow execution.
     post:
@@ -219,7 +291,7 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
   "/workflow/{walletAddress}/runs/{runId}/state":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow run state.
     get:
@@ -242,7 +314,7 @@ paths:
           "$ref": "#/components/responses/ErrorResponse"
   "/workflow/{walletAddress}/runs/{runId}/approval":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow approvals.
     post:
@@ -287,7 +359,7 @@ paths:
                     type: boolean
   "/workflow/{id}/run":
     servers:
-    - url: https://api.compose.market
+    - url: https://runtime.compose.market
       x-speakeasy-server-id: compose-api
       description: Production API gateway for public workflow execution.
     post:
@@ -386,15 +458,81 @@ paths:
                     items:
                       type: object
                       additionalProperties: true
+  "/":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Unified public catalog across MCPs, Accounts, and Onchain connectors.
+    get:
+      tags:
+      - connectors
+      operationId: catalog_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2000
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+      - name: origin
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: authMode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - oauth
+          - api_key
+          - no_auth
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
   "/onchain":
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker onchain catalog.
+      description: Production Connectors Worker onchain catalog.
     get:
       tags:
       - connectors
       operationId: onchain_list
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
       responses:
         '200':
           "$ref": "#/components/responses/JsonObjectResponse"
@@ -402,7 +540,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker onchain catalog.
+      description: Production Connectors Worker onchain catalog.
     get:
       tags:
       - connectors
@@ -416,7 +554,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker onchain action metadata.
+      description: Production Connectors Worker onchain action metadata.
     get:
       tags:
       - connectors
@@ -431,7 +569,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker onchain execution.
+      description: Production Connectors Worker onchain execution.
     post:
       tags:
       - connectors
@@ -448,7 +586,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP catalog.
+      description: Production Connectors Worker MCP catalog.
     get:
       tags:
       - connectors
@@ -484,7 +622,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP semantic search.
+      description: Production Connectors Worker MCP semantic search.
     get:
       tags:
       - connectors
@@ -509,7 +647,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP categories.
+      description: Production Connectors Worker MCP categories.
     get:
       tags:
       - connectors
@@ -521,7 +659,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP tags.
+      description: Production Connectors Worker MCP tags.
     get:
       tags:
       - connectors
@@ -533,7 +671,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP metadata.
+      description: Production Connectors Worker MCP metadata.
     get:
       tags:
       - connectors
@@ -545,7 +683,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP server card.
+      description: Production Connectors Worker MCP server card.
     get:
       tags:
       - connectors
@@ -559,7 +697,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP action listing.
+      description: Production Connectors Worker MCP action listing.
     get:
       tags:
       - connectors
@@ -573,7 +711,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP spawn config.
+      description: Production Connectors Worker MCP spawn config.
     get:
       tags:
       - connectors
@@ -587,7 +725,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP action execution.
+      description: Production Connectors Worker MCP action execution.
     post:
       tags:
       - connectors
@@ -604,7 +742,7 @@ paths:
     servers:
     - url: https://connectors.compose.market
       x-speakeasy-server-id: connectors
-      description: Production connectors Worker MCP candidate inspection.
+      description: Production Connectors Worker MCP candidate inspection.
     post:
       tags:
       - connectors
@@ -631,10 +769,295 @@ paths:
       responses:
         '200':
           "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker public Composio toolkits catalog.
+    get:
+      tags:
+      - connectors
+      operationId: accounts_catalog_get
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2000
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+      - name: authMode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - oauth
+          - api_key
+          - no_auth
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/toolkits":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker Composio toolkits catalog.
+    get:
+      tags:
+      - connectors
+      operationId: accounts_toolkits_list
+      parameters:
+      - name: q
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: search
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 2000
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 0
+      - name: authMode
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - oauth
+          - api_key
+          - no_auth
+      - name: category
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/toolkits/{toolkit}/actions":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker Composio toolkit actions.
+    get:
+      tags:
+      - connectors
+      operationId: accounts_toolkit_actions_list
+      parameters:
+      - name: toolkit
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 200
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/connections":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker per-user Composio connected accounts.
+    get:
+      tags:
+      - connectors
+      operationId: accounts_list
+      parameters:
+      - name: userAddress
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/WalletAddress"
+      - name: toolkit
+        in: query
+        required: false
+        schema:
+          type: string
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+    delete:
+      tags:
+      - connectors
+      operationId: accounts_disconnect
+      parameters:
+      - name: userAddress
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/WalletAddress"
+      - name: toolkit
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: connectedAccountId
+        in: query
+        required: true
+        schema:
+          type: string
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/status":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker per-user Composio connection status.
+    get:
+      tags:
+      - connectors
+      operationId: accounts_status_get
+      parameters:
+      - name: userAddress
+        in: query
+        required: false
+        schema:
+          "$ref": "#/components/schemas/WalletAddress"
+      - name: toolkit
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: connectedAccountId
+        in: query
+        required: true
+        schema:
+          type: string
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/connect":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker per-user Composio connection initiation.
+    post:
+      tags:
+      - connectors
+      operationId: accounts_connect
+      parameters:
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      requestBody:
+        "$ref": "#/components/requestBodies/JsonObjectRequest"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/grant":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker universal per-user Composio toolkit grant.
+    post:
+      tags:
+      - connectors
+      operationId: accounts_grant
+      parameters:
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      requestBody:
+        "$ref": "#/components/requestBodies/JsonObjectRequest"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/revoke":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker universal per-user Composio toolkit revoke.
+    post:
+      tags:
+      - connectors
+      operationId: accounts_revoke
+      parameters:
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      requestBody:
+        "$ref": "#/components/requestBodies/JsonObjectRequest"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
+  "/accounts/execute":
+    servers:
+    - url: https://connectors.compose.market
+      x-speakeasy-server-id: connectors
+      description: Production Connectors Worker per-user Composio action execution.
+    post:
+      tags:
+      - connectors
+      operationId: accounts_execute
+      parameters:
+      - "$ref": "#/components/parameters/SessionUserAddressHeaderOptional"
+      requestBody:
+        "$ref": "#/components/requestBodies/JsonObjectRequest"
+      responses:
+        '200':
+          "$ref": "#/components/responses/JsonObjectResponse"
 components:
+  securitySchemes:
+    KeyAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: key
+      description: "`Authorization: Bearer compose-<jwt>`."
+    X402Payment:
+      type: apiKey
+      in: header
+      name: PAYMENT-SIGNATURE
+      description: Base64-url x402 v2 `PaymentPayload`.
   headers:
     RunId:
       description: Runtime run identifier.
+      schema:
+        type: string
+    PaymentRequired:
+      description: Base64-url encoded x402 v2 PaymentRequired object.
+      schema:
+        type: string
+    PaymentResponse:
+      description: Base64-url encoded x402 settlement response.
       schema:
         type: string
   parameters:
@@ -689,6 +1112,19 @@ components:
       required: false
       schema:
         "$ref": "#/components/schemas/AtomicAmount"
+    NetworkHeaderOptional:
+      name: x-network-id
+      in: header
+      required: false
+      schema:
+        "$ref": "#/components/schemas/Network"
+    RunIdHeaderOptional:
+      name: x-run-id
+      in: header
+      required: false
+      schema:
+        type: string
+        minLength: 1
   requestBodies:
     JsonObjectRequest:
       required: true
@@ -714,6 +1150,15 @@ components:
         application/json:
           schema:
             "$ref": "#/components/schemas/ErrorResponse"
+    PaymentRequiredResponse:
+      description: x402 payment challenge.
+      headers:
+        PAYMENT-REQUIRED:
+          "$ref": "#/components/headers/PaymentRequired"
+      content:
+        application/json:
+          schema:
+            "$ref": "#/components/schemas/PaymentRequired"
     JsonObjectResponse:
       description: JSON object response.
       content:
@@ -724,10 +1169,80 @@ components:
   schemas:
     WalletAddress:
       type: string
-      pattern: "^0x[a-fA-F0-9]{40}$"
+      pattern: "^(0x[a-fA-F0-9]{40}|[1-9A-HJ-NP-Za-km-z]{32,44})$"
     AtomicAmount:
       type: string
       pattern: "^[0-9]+$"
+    Network:
+      type: string
+      pattern: "^(?:eip155:[1-9][0-9]*|solana:[1-9A-HJ-NP-Za-km-z]{32,64})$"
+    PaymentRequirements:
+      type: object
+      required:
+      - scheme
+      - network
+      - amount
+      - asset
+      - payTo
+      - maxTimeoutSeconds
+      properties:
+        scheme:
+          type: string
+          enum:
+          - exact
+          - upto
+          - batch-settlement
+        network:
+          "$ref": "#/components/schemas/Network"
+        amount:
+          "$ref": "#/components/schemas/AtomicAmount"
+        asset:
+          type: string
+          minLength: 1
+        payTo:
+          type: string
+          minLength: 1
+        maxTimeoutSeconds:
+          type: integer
+          minimum: 1
+        extra:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
+    PaymentRequired:
+      type: object
+      required:
+      - x402Version
+      - resource
+      - accepts
+      properties:
+        x402Version:
+          const: 2
+        error:
+          type: string
+        resource:
+          type: object
+          required:
+          - url
+          properties:
+            url:
+              type: string
+              format: uri
+            description:
+              type: string
+            mimeType:
+              type: string
+        accepts:
+          type: array
+          minItems: 1
+          items:
+            "$ref": "#/components/schemas/PaymentRequirements"
+        extensions:
+          type:
+          - object
+          - 'null'
+          additionalProperties: true
     ErrorResponse:
       type: object
       additionalProperties: true
@@ -830,10 +1345,469 @@ components:
           items:
             type: object
             additionalProperties: true
+        mode:
+          type: string
+          enum:
+          - solo
+          - swarm
+        scope:
+          type: string
+          enum:
+          - local
+          - global
+        action:
+          type: object
+          required:
+          - name
+          additionalProperties: true
+          properties:
+            name:
+              type: string
+        plan:
+          type: boolean
+        sandbox:
+          type: boolean
+        proof:
+          type: boolean
+        constraints:
+          type: object
+          additionalProperties: true
+        agentCard:
+          "$ref": "#/components/schemas/AgentCard"
+    AgentApprovalRequest:
+      type: object
+      required:
+      - proposalId
+      - proposalVersion
+      - decision
+      properties:
+        approvalId:
+          type: string
+        proposalId:
+          type: string
+        proposalVersion:
+          type: integer
+          minimum: 1
+        decision:
+          type: string
+          enum:
+          - approved
+          - rejected
+          - changes_requested
+        approver:
+          type: string
+        reason:
+          type: string
+        feedback:
+          type: string
+    AgentCard:
+      type: object
+      required:
+      - name
+      - description
+      - walletAddress
+      - dnaHash
+      - network
+      - model
+      properties:
+        schemaVersion:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        x402:
+          type: boolean
+        x402Support:
+          type: boolean
+        image:
+          type: string
+        avatar:
+          type: string
+        avatarUrl:
+          type: string
+        walletAddress:
+          "$ref": "#/components/schemas/WalletAddress"
+        walletTimestamp:
+          type: integer
+        dnaHash:
+          type: string
+        network:
+          type: string
+          pattern: "^[a-z0-9]+:[A-Za-z0-9]+$"
+        model:
+          type: string
+        target:
+          type: string
+        creatorFee:
+          type: number
+        framework:
+          type: string
+        licensePrice:
+          "$ref": "#/components/schemas/AtomicAmount"
+        licenses:
+          type: integer
+          minimum: 0
+        cloneable:
+          type: boolean
+        skills:
+          type: array
+          items:
+            type: string
+        connectors:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AgentConnector"
+        protocols:
+          type: array
+          items:
+            type: object
+            properties:
+              name:
+                type: string
+              version:
+                type: string
+        creator:
+          type: string
+        cid:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+    AgentConnector:
+      type: object
+      required:
+      - registryId
+      properties:
+        registryId:
+          type: string
+          pattern: "^(mcp|onchain):[^: ]+$"
+        name:
+          type: string
+        origin:
+          type: string
+          enum:
+          - mcp
+          - onchain
+        tools:
+          type: array
+          items:
+            "$ref": "#/components/schemas/AgentConnectorTool"
+    AgentConnectorTool:
+      type: object
+      required:
+      - name
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        parameters:
+          type: object
+          additionalProperties: true
+        inputSchema:
+          type: object
+          additionalProperties: true
     EventStream:
-      description: SSE frames for `thinking_start`, `thinking_end`, OpenAI-style text
-        chunks, `tool_start`, `tool_end`, `error`, and `done`.
+      description: 'SSE response body (text/event-stream). Each `data:` frame is
+        one JSON domain event: `#/components/schemas/ModelEvent` (`domain: model`)
+        or `#/components/schemas/ActivityEvent` (`domain: activity`). Terminals
+        are `activity.run` (completed/cancelled) and `activity.error`, carrying
+        usage exactly once.'
       type: string
+    ModelEvent:
+      type: object
+      required:
+      - domain
+      - type
+      - id
+      - ts
+      properties:
+        domain:
+          type: string
+          enum:
+          - model
+        type:
+          type: string
+          enum:
+          - model.start
+          - model.text.delta
+          - model.text.done
+          - model.reasoning.delta
+          - model.reasoning.done
+          - model.tool.delta
+          - model.tool.done
+          - model.asset
+          - model.status
+          - model.done
+          - model.error
+        id:
+          type: string
+        ts:
+          type: integer
+        responseId:
+          type: string
+        model:
+          type: string
+        runId:
+          type: string
+        itemId:
+          type: string
+        callId:
+          type: string
+        toolCallId:
+          type: string
+        outputIndex:
+          type: integer
+        status:
+          type: string
+          enum:
+          - running
+          - completed
+          - incomplete
+          - failed
+          - cancelled
+          - info
+        phase:
+          type: string
+          enum:
+          - generating
+          - finalizing_payment
+        delta:
+          type: string
+        text:
+          type: string
+        name:
+          type: string
+        arguments:
+          type: string
+        asset:
+          "$ref": "#/components/schemas/ModelAsset"
+        usage:
+          type: object
+          additionalProperties: true
+        finishReason:
+          type: string
+        error:
+          type: object
+          required:
+          - message
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+              additionalProperties: true
+    ModelAsset:
+      type: object
+      required:
+      - kind
+      properties:
+        kind:
+          type: string
+          enum:
+          - image
+          - audio
+          - video
+          - embedding
+          - realtime
+          - file
+          - text
+          - artifact
+        responseId:
+          type: string
+        outputIndex:
+          type: integer
+        mimeType:
+          type: string
+        url:
+          type: string
+        base64:
+          type: string
+        inline:
+          type: boolean
+        partial:
+          type: boolean
+        embedding:
+          type: array
+          items: {}
+        status:
+          type: string
+        progress:
+          type: number
+        jobId:
+          type: string
+        text:
+          type: string
+        bytes:
+          type: integer
+        sequenceIndex:
+          type: integer
+        error:
+          type: string
+    ActivityEvent:
+      type: object
+      required:
+      - domain
+      - type
+      - id
+      - ts
+      - kind
+      - status
+      - spanId
+      properties:
+        domain:
+          type: string
+          enum:
+          - activity
+        type:
+          type: string
+          enum:
+          - activity.run
+          - activity.thinking
+          - activity.tool
+          - activity.plan
+          - activity.connector
+          - activity.selection
+          - activity.child
+          - activity.conclave
+          - activity.route
+          - activity.trace
+          - activity.message
+          - activity.error
+        id:
+          type: string
+        ts:
+          type: integer
+        kind:
+          type: string
+          enum:
+          - run
+          - agent
+          - thinking
+          - tool
+          - plan
+          - connector
+          - selection
+          - conclave
+          - route
+          - trace
+          - message
+          - error
+        status:
+          type: string
+          enum:
+          - pending
+          - running
+          - completed
+          - failed
+          - cancelled
+          - info
+        runId:
+          type: string
+        rootId:
+          type: string
+        parentId:
+          type: string
+        spanId:
+          type: string
+        path:
+          type: array
+          items:
+            type: string
+        target:
+          "$ref": "#/components/schemas/EventDisplay"
+        name:
+          type: string
+        delta:
+          type: string
+        payload:
+          type: object
+          additionalProperties: true
+          description: 'Tool events that produce an artifact carry
+            `ActivityArtifactPayload`: `{ artifactId, artifact }` — the id for
+            on-demand fetches, the artifact (with `type` discriminant) for
+            immediate rendering. Plan events carry `proposalId`, `state`,
+            `markdown`, the live `tasks` array, and `failureReason` when
+            failed.'
+    Artifact:
+      type: object
+      required:
+      - type
+      properties:
+        type:
+          type: string
+          enum:
+          - image
+          - audio
+          - video
+          - embedding
+          - realtime
+          - file
+          - text
+          - delivery
+          description: Artifact class discriminant. The artifact is the
+            class; producers are peer consumers.
+        id:
+          type: string
+        title:
+          type: string
+        url:
+          type: string
+        mimeType:
+          type: string
+        bytes:
+          type: integer
+        contentHash:
+          type: string
+        content:
+          type: string
+          description: Verbatim content when the producer carries it.
+        summary:
+          type: string
+        inline:
+          type: boolean
+        status:
+          type: string
+    ActivityArtifactPayload:
+      type: object
+      required:
+      - artifactId
+      - artifact
+      properties:
+        artifactId:
+          type: string
+        artifact:
+          "$ref": "#/components/schemas/Artifact"
+    EventDisplay:
+      type: object
+      properties:
+        kind:
+          type: string
+          enum:
+          - tool
+          - model
+          - connector
+          - agent
+          - search
+          - harness
+          - swarm
+          - conclave
+          - route
+          - selection
+        id:
+          type: string
+        name:
+          type: string
+        target:
+          type: string
+        summary:
+          type: string
+        details:
+          type: object
+          additionalProperties: true
     WorkflowExecutePayload:
       type: object
       required:
@@ -874,6 +1848,6 @@ components:
         lastEventIndex:
           type: integer
     WorkflowEventStream:
-      description: SSE frames named `start`, `step`, `agent`, `progress`, `tool_start`,
-        `tool_end`, `result`, `error`, `complete`, and `done`.
+      description: SSE frames named `start`, `step`, `agent`, `progress`, `tool`,
+        `result`, `error`, `complete`, and `done`.
       type: string
