@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Inference
-  version: 0.8.26
+  version: 0.8.53
   summary: Model discovery and Responses API contracts.
   description: |
     Canonical contract for Compose model discovery and Responses-only model execution. Payment and session primitives are owned by the
