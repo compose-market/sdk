@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose Memory
-  version: 0.8.26
+  version: 0.8.53
   summary: Agent-first memory loop and low-level memory primitives.
   description: |
     Standalone Compose Memory contract. This SDK surface is intentionally
@@ -12,9 +12,6 @@ info:
     search, and stats without adopting the rest of the manowar SDK.
 jsonSchemaDialect: https://json-schema.org/draft/2020-12/schema
 servers:
-- url: https://api.compose.market
-  x-speakeasy-server-id: compose-api
-  description: Public Compose API gateway
 - url: https://runtime.compose.market
   x-speakeasy-server-id: runtime
   description: Runtime service
@@ -552,7 +549,7 @@ paths:
       tags:
       - memory
       operationId: schedules_list
-      summary: List Temporal memory schedule status.
+      summary: List memory schedule status.
       parameters:
       - name: agentWallets
         in: query
@@ -2419,7 +2416,7 @@ components:
           type: string
           enum:
           - inline
-          - temporal
+          - scheduled
         agentWallet:
           type: string
         agentWallets:
@@ -2465,7 +2462,7 @@ components:
           type: string
           enum:
           - inline
-          - temporal
+          - scheduled
         status:
           type: string
           enum:
@@ -2473,10 +2470,6 @@ components:
           - completed
           - failed
         agentWallet:
-          type: string
-        temporalWorkflowId:
-          type: string
-        temporalRunId:
           type: string
         data: {}
         error:
