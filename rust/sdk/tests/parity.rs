@@ -74,14 +74,20 @@ fn public_routes_exclude_product_local_surface() {
 fn connectors_are_direct_worker_routes() {
     let config = EndpointConfig::default();
     for operation in manowar::all() {
-        if operation.path.starts_with("/mcps") || operation.path.starts_with("/onchain") {
+        if operation.path == "/"
+            || operation.path.starts_with("/mcps")
+            || operation.path.starts_with("/accounts")
+            || operation.path.starts_with("/onchain")
+        {
             assert_eq!(operation.endpoint, Endpoint::Connectors);
             let request = compose_core::prepare(operation, &config);
             assert!(request
                 .url
                 .starts_with("https://connectors.compose.market/"));
+            assert!(!request.url.contains("connectors.compose.market/connectors"));
             assert!(!request.url.contains("/api/mcps"));
             assert!(!request.url.contains("/api/onchain"));
+            assert!(!request.url.contains("/backpack"));
             assert!(!request.url.contains("/onchain/plugins"));
         }
     }
@@ -92,7 +98,7 @@ fn agent_stream_prepare_substitutes_path_params() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-agent".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        network: Some(43113),
+        network: Some("eip155:43113".to_string()),
         ..SdkConfig::default()
     });
 
@@ -139,7 +145,11 @@ fn route_matrix_matches_public_contract() {
 
     for operation in manowar::all() {
         match operation.path {
-            path if path.starts_with("/mcps") || path.starts_with("/onchain") => {
+            path if path == "/"
+                || path.starts_with("/mcps")
+                || path.starts_with("/accounts")
+                || path.starts_with("/onchain") =>
+            {
                 assert_eq!(operation.endpoint, Endpoint::Connectors);
             }
             _ => assert_eq!(operation.endpoint, Endpoint::Api),
@@ -241,7 +251,7 @@ fn responses_prepare_matches_ts_header_contract_and_x402_suppression() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-abc".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        network: Some(43113),
+        network: Some("eip155:43113".to_string()),
         ..SdkConfig::default()
     });
 
@@ -279,7 +289,7 @@ fn responses_prepare_matches_ts_header_contract_and_x402_suppression() {
     );
     assert_eq!(
         request.headers.get("x-network-id").map(String::as_str),
-        Some("43113")
+        Some("eip155:43113")
     );
     assert_eq!(
         request
@@ -333,7 +343,7 @@ fn non_json_prepare_matches_ts_header_contract_without_content_type() {
     let sdk = ComposeSdk::new(SdkConfig {
         key: Some("compose-jwt-session".to_string()),
         user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-        network: Some(43113),
+        network: Some("eip155:43113".to_string()),
         ..SdkConfig::default()
     });
 
@@ -359,7 +369,7 @@ fn non_json_prepare_matches_ts_header_contract_without_content_type() {
     );
     assert_eq!(
         request.headers.get("x-network-id").map(String::as_str),
-        Some("43113")
+        Some("eip155:43113")
     );
 }
 
@@ -419,7 +429,7 @@ fn responses_execute_retries_payment_required_with_x402_signature() {
         SdkConfig {
             key: Some("compose-jwt-abc".to_string()),
             user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-            network: Some(43113),
+            network: Some("eip155:43113".to_string()),
             ..SdkConfig::default()
         },
         transport,
@@ -433,7 +443,7 @@ fn responses_execute_retries_payment_required_with_x402_signature() {
             input.user_address.as_deref(),
             Some("0xabcdefabcdefabcdefabcdefabcdefabcdefabcd")
         );
-        assert_eq!(input.network, Some(43113));
+        assert_eq!(input.network.as_deref(), Some("eip155:43113"));
         assert_eq!(
             input.payment_required["resource"]["url"],
             "https://api.compose.market/v1/responses"
@@ -542,7 +552,7 @@ fn responses_execute_suppresses_invalid_key_before_x402_retry() {
         SdkConfig {
             key: Some("compose-expired".to_string()),
             user_address: Some("0xABCDEFabcdefABCDEFabcdefABCDEFabcdefABCD".to_string()),
-            network: Some(43113),
+            network: Some("eip155:43113".to_string()),
             ..SdkConfig::default()
         },
         transport,
@@ -781,39 +791,246 @@ fn agent_stream_finalization_is_core_owned() {
         sse_json(
             None,
             json!({
-                "type": "thinking_start",
-                "message": "Planning approach..."
+                "domain": "model",
+                "type": "model.start",
+                "id": "model:call-1",
+                "ts": 1,
+                "model": "gpt-4.1-mini",
+                "status": "running"
             }),
         ),
         sse_json(
             None,
             json!({
-                "type": "tool_start",
-                "toolName": "web_search",
-                "content": "query: cats"
+                "domain": "model",
+                "type": "model.reasoning.delta",
+                "id": "reasoning:call-1",
+                "ts": 2,
+                "delta": "Planning"
             }),
         ),
         sse_json(
             None,
             json!({
-                "type": "tool_end",
-                "toolName": "web_search",
-                "message": "3 results"
+                "domain": "model",
+                "type": "model.reasoning.delta",
+                "id": "reasoning:call-1",
+                "ts": 3,
+                "delta": " approach"
             }),
         ),
         sse_json(
             None,
             json!({
-                "choices": [{ "delta": { "content": "Here are" } }]
+                "domain": "model",
+                "type": "model.reasoning.done",
+                "id": "reasoning:call-1",
+                "ts": 4,
+                "status": "completed",
+                "text": "Planning approach"
             }),
         ),
         sse_json(
             None,
             json!({
-                "choices": [{ "delta": { "content": " the results." } }]
+                "domain": "model",
+                "type": "model.text.delta",
+                "id": "text:call-1",
+                "ts": 5,
+                "delta": "Here are"
             }),
         ),
-        sse_json(None, json!({ "type": "done" })),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.text.delta",
+                "id": "text:call-1",
+                "ts": 6,
+                "delta": " the results."
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.tool.delta",
+                "id": "tool:call_weather",
+                "ts": 7,
+                "toolCallId": "call_weather",
+                "callId": "call_weather",
+                "name": "weather",
+                "arguments": "{\"city\":"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.tool.done",
+                "id": "tool:call_weather",
+                "ts": 8,
+                "toolCallId": "call_weather",
+                "callId": "call_weather",
+                "name": "weather",
+                "arguments": "{\"city\":\"Rome\"}"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.asset",
+                "id": "asset:image:call-1:0",
+                "ts": 9,
+                "outputIndex": 0,
+                "status": "completed",
+                "asset": {
+                    "kind": "image",
+                    "outputIndex": 0,
+                    "mimeType": "image/png",
+                    "base64": "aGk=",
+                    "inline": true
+                }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.status",
+                "id": "model:call-1",
+                "ts": 10,
+                "status": "in_progress",
+                "phase": "generating"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.done",
+                "id": "model:call-1",
+                "ts": 11,
+                "status": "completed",
+                "usage": { "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.run",
+                "id": "run:run_1",
+                "ts": 12,
+                "kind": "run",
+                "status": "running",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "run:run_1"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.tool",
+                "id": "tool:call_weather",
+                "ts": 13,
+                "kind": "tool",
+                "status": "running",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "tool:call_weather",
+                "name": "web_search",
+                "target": {
+                    "kind": "tool",
+                    "id": "call_weather",
+                    "name": "web_search",
+                    "target": "web_search",
+                    "summary": "query: cats"
+                },
+                "payload": { "toolCallId": "call_weather", "input": { "query": "cats" } }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.tool",
+                "id": "tool:call_weather",
+                "ts": 14,
+                "kind": "tool",
+                "status": "completed",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "tool:call_weather",
+                "name": "web_search",
+                "target": {
+                    "kind": "tool",
+                    "id": "call_weather",
+                    "name": "web_search",
+                    "target": "web_search",
+                    "summary": "query: cats"
+                },
+                "payload": {
+                    "toolCallId": "call_weather",
+                    "input": { "query": "cats" },
+                    "output": ["r1", "r2", "r3"],
+                    "message": "3 results"
+                }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.tool",
+                "id": "tool:call_broken",
+                "ts": 15,
+                "kind": "tool",
+                "status": "failed",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "tool:call_broken",
+                "name": "broken_search",
+                "target": {
+                    "kind": "tool",
+                    "id": "call_broken",
+                    "name": "broken_search",
+                    "target": "broken_search",
+                    "summary": "always fails"
+                },
+                "payload": {
+                    "toolCallId": "call_broken",
+                    "input": { "query": "void" },
+                    "error": "boom"
+                }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.run",
+                "id": "run:run_1",
+                "ts": 16,
+                "kind": "run",
+                "status": "completed",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "run:run_1",
+                "payload": {
+                    "agent": {
+                        "walletAddress": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                        "name": "Test Agent",
+                        "model": "gpt-4.1-mini",
+                        "creatorFee": 1
+                    },
+                    "usage": { "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 }
+                }
+            }),
+        ),
         sse_json(
             Some("receipt"),
             json!({
@@ -833,13 +1050,280 @@ fn agent_stream_finalization_is_core_owned() {
     assert_eq!(final_result.text, "Here are the results.");
     assert_eq!(final_result.request_id.as_deref(), Some("req_agent_1"));
     assert_eq!(final_result.receipt["runId"], "run_agent_receipt");
-    assert_eq!(final_result.tool_calls.len(), 1);
+
+    assert_eq!(final_result.tool_calls.len(), 2);
     assert_eq!(final_result.tool_calls[0].tool_name, "web_search");
-    assert_eq!(
-        final_result.tool_calls[0].summary.as_deref(),
-        Some("3 results")
-    );
+    assert_eq!(final_result.tool_calls[0].display_name.as_deref(), Some("web_search"));
+    assert_eq!(final_result.tool_calls[0].target_kind.as_deref(), Some("tool"));
+    assert_eq!(final_result.tool_calls[0].target.as_deref(), Some("web_search"));
+    assert_eq!(final_result.tool_calls[0].summary.as_deref(), Some("3 results"));
     assert!(!final_result.tool_calls[0].failed);
+    assert_eq!(final_result.tool_calls[0].error, None);
+    assert_eq!(final_result.tool_calls[1].tool_name, "broken_search");
+    assert_eq!(final_result.tool_calls[1].summary.as_deref(), Some("always fails"));
+    assert!(final_result.tool_calls[1].failed);
+    assert_eq!(final_result.tool_calls[1].error.as_deref(), Some("boom"));
+
+    let model_events: Vec<&compose_core::stream::ModelEvent> = final_result
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            compose_core::stream::RunEvent::Model(model_event) => Some(model_event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(model_events.len(), 11);
+    assert_eq!(
+        model_events[0],
+        &compose_core::stream::ModelEvent::Start {
+            response_id: Some("model:call-1".to_string()),
+            model: Some("gpt-4.1-mini".to_string()),
+        }
+    );
+    assert_eq!(
+        model_events[1],
+        &compose_core::stream::ModelEvent::ReasoningDelta {
+            response_id: None,
+            delta: "Planning".to_string(),
+        }
+    );
+    assert_eq!(
+        model_events[2],
+        &compose_core::stream::ModelEvent::ReasoningDelta {
+            response_id: None,
+            delta: " approach".to_string(),
+        }
+    );
+    assert_eq!(
+        model_events[3],
+        &compose_core::stream::ModelEvent::ReasoningDone {
+            response_id: None,
+            text: "Planning approach".to_string(),
+        }
+    );
+    assert_eq!(
+        model_events[4],
+        &compose_core::stream::ModelEvent::TextDelta {
+            response_id: None,
+            delta: "Here are".to_string(),
+        }
+    );
+    assert_eq!(
+        model_events[5],
+        &compose_core::stream::ModelEvent::TextDelta {
+            response_id: None,
+            delta: " the results.".to_string(),
+        }
+    );
+    assert_eq!(
+        model_events[6],
+        &compose_core::stream::ModelEvent::ToolDelta {
+            response_id: None,
+            tool_call_id: "call_weather".to_string(),
+            item_id: None,
+            call_id: Some("call_weather".to_string()),
+            name: Some("weather".to_string()),
+            arguments: Some("{\"city\":".to_string()),
+        }
+    );
+    assert_eq!(
+        model_events[7],
+        &compose_core::stream::ModelEvent::ToolDone {
+            response_id: None,
+            tool_call_id: "call_weather".to_string(),
+            item_id: None,
+            call_id: Some("call_weather".to_string()),
+            name: Some("weather".to_string()),
+            arguments: Some("{\"city\":\"Rome\"}".to_string()),
+        }
+    );
+    assert_eq!(
+        model_events[8],
+        &compose_core::stream::ModelEvent::Asset {
+            response_id: None,
+            asset: json!({
+                "kind": "image",
+                "outputIndex": 0,
+                "mimeType": "image/png",
+                "base64": "aGk=",
+                "inline": true
+            }),
+        }
+    );
+    assert_eq!(
+        model_events[9],
+        &compose_core::stream::ModelEvent::Status {
+            response_id: None,
+            status: Some("in_progress".to_string()),
+            phase: Some("generating".to_string()),
+            usage: None,
+        }
+    );
+    assert_eq!(
+        model_events[10],
+        &compose_core::stream::ModelEvent::Done {
+            response_id: None,
+            model: None,
+            finish_reason: None,
+            usage: Some(json!({ "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 })),
+        }
+    );
+
+    let activity_events: Vec<&compose_core::stream::ActivityEvent> = final_result
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            compose_core::stream::RunEvent::Activity(activity_event) => Some(activity_event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(activity_events.len(), 5);
+    assert_eq!(activity_events[0].event_type, "activity.run");
+    assert_eq!(activity_events[0].status.as_deref(), Some("running"));
+    assert_eq!(activity_events[0].run_id.as_deref(), Some("run_1"));
+    assert_eq!(activity_events[1].event_type, "activity.tool");
+    assert_eq!(activity_events[1].status.as_deref(), Some("running"));
+    assert_eq!(activity_events[2].event_type, "activity.tool");
+    assert_eq!(activity_events[2].status.as_deref(), Some("completed"));
+    assert_eq!(
+        activity_events[2].payload.as_ref().and_then(|payload| payload.get("message")),
+        Some(&json!("3 results"))
+    );
+    assert_eq!(activity_events[3].event_type, "activity.tool");
+    assert_eq!(activity_events[3].status.as_deref(), Some("failed"));
+    assert_eq!(activity_events[4].event_type, "activity.run");
+    assert_eq!(activity_events[4].status.as_deref(), Some("completed"));
+    assert_eq!(
+        activity_events[4].payload.as_ref().and_then(|payload| payload.get("usage")),
+        Some(&json!({ "input_tokens": 10, "output_tokens": 20, "total_tokens": 30 }))
+    );
+}
+
+#[test]
+fn agent_stream_model_error_is_core_owned() {
+    let stream = [
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.start",
+                "id": "model:call-1",
+                "ts": 1,
+                "model": "gpt-4.1-mini",
+                "status": "running"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.text.delta",
+                "id": "text:call-1",
+                "ts": 2,
+                "delta": "Partial"
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "model",
+                "type": "model.error",
+                "id": "model:call-1",
+                "ts": 3,
+                "status": "failed",
+                "error": { "message": "provider refused" }
+            }),
+        ),
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.error",
+                "id": "error:run_1",
+                "ts": 4,
+                "kind": "error",
+                "status": "failed",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "spanId": "error:run_1",
+                "payload": {
+                    "message": "provider refused",
+                    "agent": { "name": "Test Agent" }
+                }
+            }),
+        ),
+        "data: [DONE]\n\n".to_string(),
+    ]
+    .join("");
+
+    let final_result = compose_core::stream::finalize_run(&stream, None)
+        .expect("agent error stream finalization should succeed");
+
+    assert_eq!(final_result.text, "Partial");
+    assert_eq!(final_result.tool_calls.len(), 0);
+
+    let model_events: Vec<&compose_core::stream::ModelEvent> = final_result
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            compose_core::stream::RunEvent::Model(model_event) => Some(model_event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        model_events.last(),
+        Some(&&compose_core::stream::ModelEvent::Error {
+            response_id: None,
+            message: "provider refused".to_string(),
+        })
+    );
+
+    let activity_events: Vec<&compose_core::stream::ActivityEvent> = final_result
+        .events
+        .iter()
+        .filter_map(|event| match event {
+            compose_core::stream::RunEvent::Activity(activity_event) => Some(activity_event),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(activity_events.len(), 1);
+    assert_eq!(activity_events[0].event_type, "activity.error");
+    assert_eq!(activity_events[0].id, "error:run_1");
+    assert_eq!(
+        activity_events[0]
+            .payload
+            .as_ref()
+            .and_then(|payload| payload.get("message")),
+        Some(&json!("provider refused"))
+    );
+}
+
+#[test]
+fn agent_stream_message_output_is_core_owned() {
+    let stream = [
+        sse_json(
+            None,
+            json!({
+                "domain": "activity",
+                "type": "activity.message",
+                "id": "message:run_1",
+                "ts": 1,
+                "kind": "message",
+                "status": "completed",
+                "runId": "run_1",
+                "rootId": "run_1",
+                "payload": { "output": "Direct answer." }
+            }),
+        ),
+        "data: [DONE]\n\n".to_string(),
+    ]
+    .join("");
+
+    let final_result = compose_core::stream::finalize_run(&stream, None)
+        .expect("agent message stream finalization should succeed");
+
+    assert_eq!(final_result.text, "Direct answer.");
+    assert_eq!(final_result.events.len(), 1);
 }
 
 #[test]
