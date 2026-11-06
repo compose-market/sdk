@@ -2,7 +2,7 @@
 openapi: 3.1.0
 info:
   title: Compose x402
-  version: 0.8.26
+  version: 0.8.53
   summary: x402 settlement, Compose Keys, sessions, payments, and facilitator contracts.
   description: |
     Canonical contract for Compose x402 settlement, reusable Compose Keys,
@@ -58,7 +58,7 @@ paths:
           content:
             application/json:
               schema:
-                "$ref": "#/components/schemas/FacilitatorNetworksResponse"
+                "$ref": "#/components/schemas/FacilitatorChainsResponse"
   "/api/x402/facilitator/verify":
     post:
       tags:
@@ -291,6 +291,11 @@ paths:
                   "$ref": "#/components/schemas/AtomicAmount"
                 meter:
                   "$ref": "#/components/schemas/MeteredInput"
+              oneOf:
+              - required:
+                - finalAmountWei
+              - required:
+                - meter
       responses:
         '200':
           description: Payment intent settlement result.
@@ -586,14 +591,17 @@ components:
           enum:
           - exact
           - upto
+          - batch-settlement
         network:
           "$ref": "#/components/schemas/Network"
         amount:
           "$ref": "#/components/schemas/AtomicAmount"
         asset:
-          "$ref": "#/components/schemas/WalletAddress"
+          type: string
+          minLength: 1
         payTo:
-          "$ref": "#/components/schemas/WalletAddress"
+          type: string
+          minLength: 1
         maxTimeoutSeconds:
           type: integer
           minimum: 1
@@ -700,6 +708,9 @@ components:
           "$ref": "#/components/schemas/Network"
         amount:
           "$ref": "#/components/schemas/AtomicAmount"
+        extra:
+          type: object
+          additionalProperties: true
     FeedbackTargetType:
       type: string
       enum:
@@ -982,31 +993,44 @@ components:
             type: array
             items:
               type: string
-    FacilitatorNetwork:
+    FacilitatorChain:
       type: object
       required:
       - network
       - name
+      - namespace
       - isTestnet
-      - usdcAddress
+      - explorer
+      - rpcUrl
+      - assetAddress
       - schemes
       - asset
       - decimals
       properties:
         network:
-          type: string
+          "$ref": "#/components/schemas/Network"
         name:
           type: string
+        namespace:
+          type: string
+          enum:
+          - eip155
+          - solana
+          - near
         shortName:
           type: string
         isTestnet:
           type: boolean
         explorer:
           type: string
-        usdcAddress:
-          "$ref": "#/components/schemas/WalletAddress"
-        x402UptoPermit2Proxy:
-          "$ref": "#/components/schemas/WalletAddress"
+        explorerQuery:
+          type: string
+        rpcUrl:
+          type: string
+          format: uri
+        assetAddress:
+          type: string
+          minLength: 1
         schemes:
           type: array
           items:
@@ -1014,22 +1038,24 @@ components:
             enum:
             - exact
             - upto
+            - batch-settlement
         asset:
-          const: USDC
+          type: string
+          enum:
+          - USDC
+          - USDT
+          - OUSD
         decimals:
           const: 6
-    FacilitatorNetworksResponse:
+    FacilitatorChainsResponse:
       type: object
       required:
-      - networks
-      - defaultNetwork
+      - chains
       properties:
-        networks:
+        chains:
           type: array
           items:
-            "$ref": "#/components/schemas/FacilitatorNetwork"
-        defaultNetwork:
-          type: integer
+            "$ref": "#/components/schemas/FacilitatorChain"
     KeyPurpose:
       type: string
       enum:
@@ -1187,10 +1213,62 @@ components:
           type: string
     PaymentPrepareResponse:
       type: object
+      required:
+      - paymentIntentId
+      - maxAmountWei
+      - status
       additionalProperties: true
+      properties:
+        paymentIntentId:
+          type: string
+        maxAmountWei:
+          "$ref": "#/components/schemas/AtomicAmount"
+        status:
+          "$ref": "#/components/schemas/PaymentIntentStatus"
     PaymentSettleResponse:
       type: object
+      required:
+      - paymentIntentId
+      - network
+      - maxAmountWei
+      - finalAmountWei
+      - status
       additionalProperties: true
+      properties:
+        paymentIntentId:
+          type: string
+        network:
+          "$ref": "#/components/schemas/Network"
+        maxAmountWei:
+          "$ref": "#/components/schemas/AtomicAmount"
+        finalAmountWei:
+          "$ref": "#/components/schemas/AtomicAmount"
+        status:
+          "$ref": "#/components/schemas/PaymentIntentStatus"
+        meterSubject:
+          type: string
+        lineItems:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+        providerAmountWei:
+          "$ref": "#/components/schemas/AtomicAmount"
+        platformFeeWei:
+          "$ref": "#/components/schemas/AtomicAmount"
+        txHash:
+          type: string
+        confirmedAt:
+          type: integer
+    PaymentIntentStatus:
+      type: string
+      enum:
+      - authorized
+      - queued
+      - submitted
+      - confirmed
+      - aborted
+      - failed
     MeteredInput:
       type: object
       required:
