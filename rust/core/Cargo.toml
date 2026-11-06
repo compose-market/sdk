@@ -22,6 +22,7 @@ codegen = [
 openapiv3 = { workspace = true, optional = true }
 prettyplease = { workspace = true, optional = true }
 progenitor = { workspace = true, optional = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
 serde_yaml = { workspace = true, optional = true }
 syn = { workspace = true, optional = true }

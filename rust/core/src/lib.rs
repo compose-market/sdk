@@ -48,7 +48,7 @@ pub struct SdkConfig {
     pub endpoints: EndpointConfig,
     pub key: Option<String>,
     pub user_address: Option<String>,
-    pub network: Option<u64>,
+    pub network: Option<String>,
     pub user_agent: String,
     pub default_headers: BTreeMap<String, String>,
 }
@@ -236,7 +236,7 @@ pub struct X402SignInput {
     pub url: String,
     pub body: Option<String>,
     pub user_address: Option<String>,
-    pub network: Option<u64>,
+    pub network: Option<String>,
     pub max_amount_wei: Option<String>,
 }
 
@@ -317,8 +317,7 @@ impl<T: Transport> HttpClient<T> {
                     body: request.body.clone(),
                     user_address: get_header(&request.headers, "x-session-user-address")
                         .map(str::to_string),
-                    network: get_header(&request.headers, "x-network-id")
-                        .and_then(|value| value.parse::<u64>().ok()),
+                    network: get_header(&request.headers, "x-network-id").map(str::to_string),
                     max_amount_wei: get_header(&request.headers, "x-x402-max-amount-wei")
                         .map(str::to_string),
                 })?;
@@ -378,7 +377,7 @@ pub struct CallOptions {
     pub payment_mode: PaymentMode,
     pub key: KeyOverride,
     pub user_address: Option<String>,
-    pub network: Option<u64>,
+    pub network: Option<String>,
     pub payment_signature: Option<String>,
     pub x402_max_amount_wei: Option<String>,
     pub idempotency_key: Option<String>,
@@ -418,11 +417,8 @@ pub fn build_headers(
         );
     }
 
-    if let Some(network) = options.network.or(config.network) {
-        if network == 0 {
-            return Err(SdkError::InvalidNetwork);
-        }
-        headers.insert("x-network-id".to_string(), network.to_string());
+    if let Some(network) = options.network.as_deref().or(config.network.as_deref()) {
+        headers.insert("x-network-id".to_string(), normalize_network(network)?);
     }
 
     if let Some(payment_signature) = &options.payment_signature {
@@ -484,17 +480,102 @@ fn normalize_header_name(value: &str) -> String {
     value.trim().to_ascii_lowercase()
 }
 
+fn normalize_network(value: &str) -> Result<String, SdkError> {
+    let trimmed = value.trim();
+    if let Some(chain_id) = trimmed.strip_prefix("eip155:") {
+        if !chain_id.is_empty()
+            && !chain_id.starts_with('0')
+            && chain_id.chars().all(|c| c.is_ascii_digit())
+        {
+            return Ok(trimmed.to_string());
+        }
+        return Err(SdkError::InvalidNetwork);
+    }
+    if let Some(gen_hash) = trimmed.strip_prefix("solana:") {
+        if (32..=44).contains(&gen_hash.len())
+            && gen_hash.chars().all(|c| {
+                matches!(c, '1'..='9' | 'A'..='H' | 'J'..='N' | 'P'..='Z' | 'a'..='k' | 'm'..='z')
+            })
+        {
+            return Ok(trimmed.to_string());
+        }
+        return Err(SdkError::InvalidNetwork);
+    }
+    if trimmed == "near:mainnet" || trimmed == "near:testnet" {
+        return Ok(trimmed.to_string());
+    }
+    Err(SdkError::InvalidNetwork)
+}
+
+fn is_valid_base58_32_bytes(value: &str) -> bool {
+    const ALPHABET: &[u8] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+    if !(32..=44).contains(&value.len()) {
+        return false;
+    }
+    let mut bytes = vec![0u8];
+    for ch in value.bytes() {
+        let Some(digit) = ALPHABET.iter().position(|&b| b == ch) else {
+            return false;
+        };
+        let mut carry = digit as u32;
+        for byte in bytes.iter_mut().rev() {
+            let val = (*byte as u32) * 58 + carry;
+            *byte = (val & 0xff) as u8;
+            carry = val >> 8;
+        }
+        while carry > 0 {
+            bytes.insert(0, (carry & 0xff) as u8);
+            carry >>= 8;
+        }
+    }
+    let leading_zeros = value.bytes().take_while(|&b| b == b'1').count();
+    let significant = bytes.iter().skip_while(|&&b| b == 0).count();
+    leading_zeros + significant == 32
+}
+
 fn normalize_user_address(value: &str) -> Result<String, SdkError> {
-    let trimmed = value.trim().to_ascii_lowercase();
-    let valid = trimmed.len() == 42
-        && trimmed.starts_with("0x")
-        && trimmed[2..]
+    let trimmed = value.trim();
+    if trimmed.is_empty()
+        || trimmed
             .chars()
-            .all(|character| character.is_ascii_hexdigit());
-    if !valid {
+            .any(|c| c.is_whitespace() || c.is_control())
+    {
         return Err(SdkError::InvalidUserAddress);
     }
-    Ok(trimmed)
+    let lower = trimmed.to_ascii_lowercase();
+    let is_evm = lower.len() == 42
+        && lower.starts_with("0x")
+        && lower[2..].chars().all(|character| character.is_ascii_hexdigit());
+    if is_evm {
+        return Ok(lower);
+    }
+    let is_near_universal = trimmed.len() == 54
+        && trimmed.starts_with("0u")
+        && (trimmed.ends_with('0') || trimmed.ends_with('g'))
+        && trimmed[2..53].chars().all(|c| {
+            matches!(c, '0'..='9' | 'a'..='h' | 'j' | 'k' | 'm' | 'n' | 'p'..='t' | 'v'..='z')
+        });
+    let is_near_implicit =
+        trimmed.len() == 64 && trimmed.chars().all(|c| matches!(c, '0'..='9' | 'a'..='f'));
+    let is_near_named = (2..=64).contains(&trimmed.len())
+        && trimmed.contains('.')
+        && trimmed.split('.').all(|part| {
+            !part.is_empty()
+                && !part.starts_with('-')
+                && !part.ends_with('-')
+                && !part.starts_with('_')
+                && !part.ends_with('_')
+                && part
+                    .chars()
+                    .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_')
+        });
+    if is_near_universal || is_near_implicit || is_near_named {
+        return Ok(trimmed.to_string());
+    }
+    if is_valid_base58_32_bytes(trimmed) {
+        return Ok(trimmed.to_string());
+    }
+    Err(SdkError::InvalidUserAddress)
 }
 
 fn normalize_atomic_amount(value: &str, field: &'static str) -> Result<String, SdkError> {
@@ -519,7 +600,13 @@ fn get_header<'a>(headers: &'a BTreeMap<String, String>, name: &str) -> Option<&
 
 fn parse_header_json(headers: &BTreeMap<String, String>, name: &str) -> JsonValue {
     get_header(headers, name)
-        .and_then(|value| serde_json::from_str(value).ok())
+        .and_then(|value| {
+            serde_json::from_str(value).ok().or_else(|| {
+                decode_base64_url(value)
+                    .ok()
+                    .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            })
+        })
         .unwrap_or(JsonValue::Null)
 }
 
@@ -563,7 +650,17 @@ fn is_invalid_key_response(response: &HttpResponse) -> bool {
             .body
             .as_deref()
             .and_then(error_code)
-            .is_some_and(|code| matches!(code.as_str(), "invalid_key" | "authentication_error"))
+            .is_some_and(|code| {
+                matches!(
+                    code.as_str(),
+                    "invalid_key"
+                        | "authentication_error"
+                        | "authentication_failed"
+                        | "unauthorized"
+                        | "key_expired"
+                        | "key_revoked"
+                )
+            })
 }
 
 fn error_code(body: &str) -> Option<String> {
@@ -674,14 +771,14 @@ impl std::fmt::Display for SdkError {
             Self::InvalidAmount(field) => {
                 write!(formatter, "{field} must be a positive integer string")
             }
-            Self::InvalidNetwork => formatter.write_str("network must be a positive integer"),
+            Self::InvalidNetwork => formatter.write_str("network must be a CAIP-2 network identifier"),
             Self::InvalidJson(message) => write!(formatter, "invalid JSON response: {message}"),
             Self::InvalidPaymentRequired(message) => {
                 write!(formatter, "invalid PAYMENT-REQUIRED challenge: {message}")
             }
             Self::InvalidRequest(message) => formatter.write_str(message),
             Self::InvalidUserAddress => {
-                formatter.write_str("user_address must be a valid 0x-prefixed EVM address")
+                formatter.write_str("user_address must be a valid EVM, SVM, or NEAR wallet address")
             }
             Self::OperationNotFound(operation) => {
                 write!(formatter, "operation not found: {operation}")
@@ -709,7 +806,7 @@ pub mod auth {
     pub struct AuthHeaders {
         pub compose_key: Option<String>,
         pub user_address: Option<String>,
-        pub network: Option<u64>,
+        pub network: Option<String>,
     }
 }
 
@@ -755,6 +852,10 @@ pub mod stream {
             response_id: Option<String>,
             delta: String,
         },
+        ReasoningDone {
+            response_id: Option<String>,
+            text: String,
+        },
         ToolDelta {
             response_id: Option<String>,
             tool_call_id: String,
@@ -771,6 +872,16 @@ pub mod stream {
             name: Option<String>,
             arguments: Option<String>,
         },
+        Asset {
+            response_id: Option<String>,
+            asset: JsonValue,
+        },
+        Status {
+            response_id: Option<String>,
+            status: Option<String>,
+            phase: Option<String>,
+            usage: Option<JsonValue>,
+        },
         Done {
             response_id: Option<String>,
             model: Option<String>,
@@ -781,6 +892,29 @@ pub mod stream {
             response_id: Option<String>,
             message: String,
         },
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub struct ActivityEvent {
+        pub event_type: String,
+        pub id: String,
+        pub ts: Option<i64>,
+        pub kind: String,
+        pub status: Option<String>,
+        pub run_id: Option<String>,
+        pub root_id: Option<String>,
+        pub parent_id: Option<String>,
+        pub span_id: Option<String>,
+        pub target: Option<JsonValue>,
+        pub name: Option<String>,
+        pub delta: Option<String>,
+        pub payload: Option<JsonValue>,
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq)]
+    pub enum RunEvent {
+        Model(ModelEvent),
+        Activity(ActivityEvent),
     }
 
     #[derive(Clone, Debug, Eq, PartialEq)]
@@ -817,6 +951,7 @@ pub mod stream {
     pub struct RunStreamFinal {
         pub text: String,
         pub tool_calls: Vec<RunToolCall>,
+        pub events: Vec<RunEvent>,
         pub receipt: JsonValue,
         pub request_id: Option<String>,
     }
@@ -973,7 +1108,7 @@ pub mod stream {
                 frame.data = raw.to_string();
             }
 
-            if let Some(event) = decode_model_event(&frame)? {
+            for event in decode_model_events(&frame)? {
                 reduce_model_state(&mut state, &event);
                 events.push(event);
             }
@@ -992,6 +1127,7 @@ pub mod stream {
     pub fn finalize_run(input: &str, request_id: Option<&str>) -> Result<RunStreamFinal, SdkError> {
         let mut text = String::new();
         let mut tool_calls = Vec::new();
+        let mut events = Vec::new();
         let mut receipt = JsonValue::Null;
 
         for frame in parse(input) {
@@ -1016,97 +1152,122 @@ pub mod stream {
                 Err(_) => serde_json::json!({ "type": event_name, "message": frame.data }),
             };
 
-            if let Some(delta) = chat_choice_text_delta(&raw) {
-                text.push_str(&delta);
-                continue;
-            }
-
-            let Some(record) = raw.as_object() else {
-                continue;
-            };
-            let event_type = string(record.get("type"))
-                .or_else(|| string(record.get("eventName")))
-                .or_else(|| string(record.get("event")))
-                .unwrap_or_default();
-
-            match event_type.as_str() {
-                "response.output_text.delta" | "response.text.delta" | "text-delta" => {
-                    if let Some(delta) = string(record.get("delta"))
-                        .or_else(|| string(record.get("text")))
-                        .or_else(|| string(record.get("content")))
-                    {
-                        text.push_str(&delta);
-                    }
-                }
-                "response.output_item.completed" => {
-                    let item = record.get("item").and_then(JsonValue::as_object);
-                    if item.and_then(|item| string(item.get("type"))).as_deref()
-                        == Some("output_text")
-                        && text.is_empty()
-                    {
-                        if let Some(done_text) = item.and_then(|item| string(item.get("text"))) {
-                            text = done_text;
+            if let Some(event) = decode_run_event(&raw, event_name)? {
+                match &event {
+                    RunEvent::Model(model_event) => match model_event {
+                        ModelEvent::TextDelta { delta, .. } => {
+                            text.push_str(delta);
                         }
-                    }
-                }
-                "activity.message" => {
-                    if let Some(delta) = string(record.get("delta")) {
-                        text = delta;
-                    } else if let Some(output) = record
-                        .get("payload")
-                        .and_then(JsonValue::as_object)
-                        .and_then(|payload| payload.get("output"))
-                    {
-                        text = output
-                            .as_str()
-                            .map(str::to_string)
-                            .unwrap_or_else(|| output.to_string());
-                    }
-                }
-                "activity.run" => {
-                    if text.is_empty() {
-                        if let Some(output) = record
-                            .get("payload")
-                            .and_then(JsonValue::as_object)
-                            .and_then(|payload| payload.get("output"))
-                        {
-                            text = output
-                                .as_str()
-                                .map(str::to_string)
-                                .unwrap_or_else(|| output.to_string());
+                        ModelEvent::TextDone { text: done_text, .. } if text.is_empty() => {
+                            text = done_text.clone();
                         }
-                    }
+                        _ => {}
+                    },
+                    RunEvent::Activity(activity_event) => match activity_event.event_type.as_str() {
+                        "activity.message" => {
+                            if let Some(delta) = activity_event.delta.as_deref() {
+                                if !delta.is_empty() {
+                                    text = delta.to_string();
+                                }
+                            } else if let Some(output) = activity_event
+                                .payload
+                                .as_ref()
+                                .and_then(|payload| payload.get("output"))
+                            {
+                                text = output
+                                    .as_str()
+                                    .map(str::to_string)
+                                    .unwrap_or_else(|| output.to_string());
+                            }
+                        }
+                        "activity.run" => {
+                            if text.is_empty() {
+                                if let Some(output) = activity_event
+                                    .payload
+                                    .as_ref()
+                                    .and_then(|payload| payload.get("output"))
+                                {
+                                    text = output
+                                        .as_str()
+                                        .map(str::to_string)
+                                        .unwrap_or_else(|| output.to_string());
+                                }
+                            }
+                        }
+                        "activity.tool" => {
+                            if activity_event.status.as_deref() != Some("running") {
+                                tool_calls.push(run_tool_call(activity_event));
+                            }
+                        }
+                        _ => {}
+                    },
                 }
-                "tool_end" | "tool-end" | "activity.tool" => {
-                    let status = string(record.get("status"));
-                    let is_end = event_type == "tool_end"
-                        || event_type == "tool-end"
-                        || status.as_deref().is_some_and(|status| status != "running");
-                    if is_end {
-                        tool_calls.push(run_tool_call(record));
-                    }
-                }
-                _ => {}
+                events.push(event);
             }
         }
 
         Ok(RunStreamFinal {
             text,
             tool_calls,
+            events,
             receipt,
             request_id: request_id.map(str::to_string),
         })
     }
 
-    fn decode_model_event(frame: &Frame) -> Result<Option<ModelEvent>, SdkError> {
+    fn decode_run_event(
+        raw: &JsonValue,
+        event_name: &str,
+    ) -> Result<Option<RunEvent>, SdkError> {
+        let domain = raw.get("domain").and_then(JsonValue::as_str);
+        if domain == Some("activity") {
+            return Ok(decode_activity_event(raw).map(RunEvent::Activity));
+        }
+        let frame = Frame {
+            event: Some(event_name.to_string()),
+            data: raw.to_string(),
+            id: None,
+            retry: None,
+        };
+        Ok(decode_model_event(&frame)?.map(RunEvent::Model))
+    }
+
+    fn decode_activity_event(raw: &JsonValue) -> Option<ActivityEvent> {
+        let record = raw.as_object()?;
+        let event_type = string(record.get("type"))?;
+        if !event_type.starts_with("activity.") {
+            return None;
+        }
+        Some(ActivityEvent {
+            event_type: event_type.clone(),
+            id: string(record.get("id")).unwrap_or_else(|| "activity".to_string()),
+            ts: record.get("ts").and_then(JsonValue::as_i64),
+            kind: string(record.get("kind")).unwrap_or_default(),
+            status: string(record.get("status")),
+            run_id: string(record.get("runId")),
+            root_id: string(record.get("rootId")),
+            parent_id: string(record.get("parentId")),
+            span_id: string(record.get("spanId")),
+            target: record.get("target").cloned(),
+            name: string(record.get("name")),
+            delta: string(record.get("delta")),
+            payload: record.get("payload").cloned(),
+        })
+    }
+
+    fn decode_model_events(frame: &Frame) -> Result<Vec<ModelEvent>, SdkError> {
         let event_name = frame.event.as_deref().unwrap_or("message");
         let mut raw = match serde_json::from_str::<JsonValue>(&frame.data) {
             Ok(value) => value,
             Err(_) if event_name == "message" => {
-                return Ok(Some(ModelEvent::TextDelta {
+                let trimmed = frame.data.trim_start();
+                if trimmed.starts_with('{') || trimmed.starts_with('[') {
+                    return Ok(Vec::new());
+                }
+                return Ok(vec![ModelEvent::TextDelta {
                     response_id: None,
                     delta: frame.data.clone(),
-                }));
+                }]);
             }
             Err(_) => serde_json::json!({ "type": event_name, "message": frame.data }),
         };
@@ -1120,7 +1281,7 @@ pub mod stream {
         }
 
         let Some(record) = raw.as_object() else {
-            return Ok(None);
+            return Ok(Vec::new());
         };
         let event_type = string(record.get("type"))
             .or_else(|| string(record.get("eventName")))
@@ -1133,7 +1294,130 @@ pub mod stream {
                 .and_then(|response| string(response.get("model")))
         });
 
-        match event_type.as_str() {
+        if event_type.is_empty() {
+            return Ok(chat_choice_events(&raw, response_id, model));
+        }
+
+        Ok(decode_typed_model_event(event_type.as_str(), record, response_id, model)?.into_iter().collect())
+    }
+
+    fn decode_model_event(frame: &Frame) -> Result<Option<ModelEvent>, SdkError> {
+        Ok(decode_model_events(frame)?.into_iter().next())
+    }
+
+    fn decode_typed_model_event(
+        event_type: &str,
+        record: &serde_json::Map<String, JsonValue>,
+        response_id: Option<String>,
+        model: Option<String>,
+    ) -> Result<Option<ModelEvent>, SdkError> {
+        match event_type {
+            "model.start" => Ok(Some(ModelEvent::Start {
+                response_id: response_id.or_else(|| string(record.get("id"))),
+                model,
+            })),
+            "model.text.delta" => {
+                let delta = string(record.get("delta"))
+                    .or_else(|| string(record.get("text")))
+                    .or_else(|| string(record.get("content")))
+                    .unwrap_or_default();
+                if delta.is_empty() {
+                    Ok(None)
+                } else {
+                    Ok(Some(ModelEvent::TextDelta { response_id, delta }))
+                }
+            }
+            "model.text.done" => {
+                let text = string(record.get("text"))
+                    .or_else(|| string(record.get("content")))
+                    .unwrap_or_default();
+                if text.is_empty() {
+                    Ok(None)
+                } else {
+                    Ok(Some(ModelEvent::TextDone {
+                        response_id,
+                        text,
+                    }))
+                }
+            }
+            "model.reasoning.delta" => {
+                let delta = string(record.get("delta"))
+                    .or_else(|| string(record.get("text")))
+                    .or_else(|| string(record.get("thinking")))
+                    .unwrap_or_default();
+                if delta.is_empty() {
+                    Ok(None)
+                } else {
+                    Ok(Some(ModelEvent::ReasoningDelta { response_id, delta }))
+                }
+            }
+            "model.reasoning.done" => {
+                let text = string(record.get("text"))
+                    .or_else(|| string(record.get("delta")))
+                    .unwrap_or_default();
+                if text.is_empty() {
+                    Ok(None)
+                } else {
+                    Ok(Some(ModelEvent::ReasoningDone {
+                        response_id,
+                        text,
+                    }))
+                }
+            }
+            "model.tool.delta" => {
+                let tool_call_id = string(record.get("toolCallId"))
+                    .or_else(|| string(record.get("callId")))
+                    .or_else(|| string(record.get("id")))
+                    .unwrap_or_else(|| "tool".to_string());
+                Ok(Some(ModelEvent::ToolDelta {
+                    response_id,
+                    tool_call_id,
+                    item_id: string(record.get("itemId")),
+                    call_id: string(record.get("callId")),
+                    name: string(record.get("name")),
+                    arguments: string(record.get("arguments")),
+                }))
+            }
+            "model.tool.done" => {
+                let tool_call_id = string(record.get("toolCallId"))
+                    .or_else(|| string(record.get("callId")))
+                    .or_else(|| string(record.get("id")))
+                    .unwrap_or_else(|| "tool".to_string());
+                Ok(Some(ModelEvent::ToolDone {
+                    response_id,
+                    tool_call_id,
+                    item_id: string(record.get("itemId")),
+                    call_id: string(record.get("callId")),
+                    name: string(record.get("name")),
+                    arguments: string(record.get("arguments")),
+                }))
+            }
+            "model.asset" => Ok(Some(ModelEvent::Asset {
+                response_id,
+                asset: record.get("asset").cloned().unwrap_or(JsonValue::Null),
+            })),
+            "model.status" => Ok(Some(ModelEvent::Status {
+                response_id,
+                status: string(record.get("status")),
+                phase: string(record.get("phase")),
+                usage: record.get("usage").cloned(),
+            })),
+            "model.done" => Ok(Some(ModelEvent::Done {
+                response_id,
+                model,
+                finish_reason: string(record.get("finishReason")),
+                usage: record.get("usage").cloned(),
+            })),
+            "model.error" => {
+                let error = record.get("error").and_then(JsonValue::as_object);
+                Ok(Some(ModelEvent::Error {
+                    response_id,
+                    message: error
+                        .and_then(|error| string(error.get("message")))
+                        .or_else(|| string(record.get("message")))
+                        .unwrap_or_else(|| "Model stream failed".to_string()),
+                }))
+            }
             "response.created" => Ok(Some(ModelEvent::Start { response_id, model })),
             "response.output_text.delta" | "response.text.delta" | "text-delta" => {
                 let delta = string(record.get("delta"))
@@ -1373,6 +1657,12 @@ pub mod stream {
             }
             ModelEvent::TextDone { .. } => {}
             ModelEvent::ReasoningDelta { delta, .. } => state.reasoning.push_str(delta),
+            ModelEvent::ReasoningDone { text, .. } if state.reasoning.is_empty() => {
+                state.reasoning = text.clone();
+            }
+            ModelEvent::ReasoningDone { .. } => {}
+            ModelEvent::Asset { .. } => {}
+            ModelEvent::Status { .. } => {}
             ModelEvent::ToolDelta {
                 tool_call_id,
                 item_id,
@@ -1531,28 +1821,91 @@ pub mod stream {
             .map(str::to_string)
     }
 
-    fn chat_choice_text_delta(raw: &JsonValue) -> Option<String> {
-        raw.get("choices")
+    fn chat_choice_events(
+        raw: &JsonValue,
+        response_id: Option<String>,
+        model: Option<String>,
+    ) -> Vec<ModelEvent> {
+        let mut events = Vec::new();
+        let Some(choice) = raw
+            .get("choices")
             .and_then(JsonValue::as_array)
             .and_then(|choices| choices.first())
-            .and_then(|choice| choice.get("delta"))
-            .and_then(|delta| delta.get("content"))
+        else {
+            return events;
+        };
+        let delta = choice.get("delta");
+        if let Some(reasoning) = delta
+            .and_then(|d| d.get("reasoning_content").or_else(|| d.get("reasoning")))
             .and_then(JsonValue::as_str)
             .filter(|value| !value.is_empty())
-            .map(str::to_string)
+        {
+            events.push(ModelEvent::ReasoningDelta {
+                response_id: response_id.clone(),
+                delta: reasoning.to_string(),
+            });
+        }
+        if let Some(content) = delta
+            .and_then(|d| d.get("content"))
+            .and_then(JsonValue::as_str)
+            .filter(|value| !value.is_empty())
+        {
+            events.push(ModelEvent::TextDelta {
+                response_id: response_id.clone(),
+                delta: content.to_string(),
+            });
+        }
+        if let Some(calls) = delta
+            .and_then(|d| d.get("tool_calls"))
+            .and_then(JsonValue::as_array)
+        {
+            for (i, entry) in calls.iter().enumerate() {
+                let Some(call) = entry.as_object() else {
+                    continue;
+                };
+                let func = call.get("function").and_then(JsonValue::as_object);
+                let call_id = string(call.get("id"));
+                let tool_call_id = call_id.clone().unwrap_or_else(|| {
+                    let idx = call.get("index").and_then(JsonValue::as_u64).unwrap_or(i as u64);
+                    format!("tool:{idx}")
+                });
+                events.push(ModelEvent::ToolDelta {
+                    response_id: response_id.clone(),
+                    tool_call_id,
+                    item_id: None,
+                    call_id,
+                    name: func
+                        .and_then(|f| string(f.get("name")))
+                        .or_else(|| string(call.get("name"))),
+                    arguments: func
+                        .and_then(|f| string(f.get("arguments")))
+                        .or_else(|| string(call.get("arguments"))),
+                });
+            }
+        }
+        let finish_reason = string(choice.get("finish_reason"));
+        let usage = raw.get("usage").cloned();
+        if finish_reason.is_some() || usage.is_some() {
+            events.push(ModelEvent::Done {
+                response_id: string(raw.get("id")).or(response_id),
+                model,
+                finish_reason,
+                usage,
+            });
+        }
+        events
     }
 
-    fn run_tool_call(record: &serde_json::Map<String, JsonValue>) -> RunToolCall {
-        let payload = record.get("payload").and_then(JsonValue::as_object);
-        let target = record.get("target").and_then(JsonValue::as_object);
-        let error = string(record.get("error"))
-            .or_else(|| payload.and_then(|payload| string(payload.get("error"))));
-        let summary = string(record.get("message"))
-            .or_else(|| string(record.get("content")))
-            .or_else(|| payload.and_then(|payload| string(payload.get("message"))))
+    fn run_tool_call(event: &ActivityEvent) -> RunToolCall {
+        let payload = event.payload.as_ref().and_then(JsonValue::as_object);
+        let target = event.target.as_ref().and_then(JsonValue::as_object);
+        let error = payload.and_then(|payload| string(payload.get("error")));
+        let summary = payload
+            .and_then(|payload| string(payload.get("message")))
             .or_else(|| target.and_then(|target| string(target.get("summary"))));
-        let tool_name = string(record.get("toolName"))
-            .or_else(|| string(record.get("name")))
+        let tool_name = event
+            .name
+            .clone()
             .or_else(|| target.and_then(|target| string(target.get("name"))))
             .unwrap_or_else(|| "tool".to_string());
 
@@ -1562,42 +1915,167 @@ pub mod stream {
             target_kind: target.and_then(|target| string(target.get("kind"))),
             target: target.and_then(|target| string(target.get("target"))),
             summary,
-            failed: record
-                .get("failed")
-                .and_then(JsonValue::as_bool)
-                .unwrap_or(false)
-                || record
-                    .get("status")
-                    .and_then(JsonValue::as_str)
-                    .is_some_and(|status| status == "failed")
-                || error.is_some(),
+            failed: event.status.as_deref() == Some("failed") || error.is_some(),
             error,
         }
     }
 }
 
 pub mod receipt {
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    use crate::JsonValue;
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct LineItem {
+        pub key: String,
+        pub unit: String,
+        pub quantity: f64,
+        pub unit_price_usd: JsonValue,
+        pub amount_wei: String,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct Bill {
+        pub kind: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub source: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub name: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub action: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subject: Option<String>,
+        pub amount_wei: String,
+        pub line_items: Vec<LineItem>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub agent: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub agent_wallet: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub depth: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub model: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tokens: Option<JsonValue>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tools: Option<Vec<String>>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub total: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub duration: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tx_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub fees: Option<JsonValue>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub children: Vec<Bill>,
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct CumulativeBill {
+        pub total_amount_wei: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub provider_amount_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub platform_fee_wei: Option<String>,
+        pub receipt_count: i64,
+    }
+
+    #[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
     pub struct Receipt {
-        pub id: String,
-        pub amount: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub service: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub action: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub resource: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub user_address: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub subject: Option<String>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub line_items: Vec<LineItem>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        pub bills: Vec<Bill>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub provider_amount_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub platform_fee_wei: Option<String>,
+        pub final_amount_wei: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub checkpoint_amount_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cumulative_amount_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub checkpoint_sequence: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub root_run_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub execution_run_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub parent_execution_run_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub settlement_status: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub tx_hash: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub claim_tx_hash: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub settle_tx_hash: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub payment_intent_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub payment_channel_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub payment_cumulative_amount_wei: Option<String>,
+        pub network: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub settled_at: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub cumulative: Option<CumulativeBill>,
     }
 }
 
 pub mod budget {
-    #[derive(Clone, Debug, Eq, PartialEq)]
+    use serde::{Deserialize, Serialize};
+
+    #[derive(Clone, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
+    pub struct SessionBudgetSnapshot {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub limit_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub used_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub locked_wei: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        pub remaining_wei: Option<String>,
+    }
+
+    #[derive(Clone, Debug, Eq, PartialEq, Deserialize, Serialize)]
+    #[serde(rename_all = "camelCase")]
     pub struct Budget {
-        pub remaining: Option<String>,
+        pub snapshot: SessionBudgetSnapshot,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
         pub invalid_reason: Option<String>,
     }
 }
 
 pub mod events {
+    use crate::stream::{ActivityEvent, ModelEvent};
+
     #[derive(Clone, Debug, Eq, PartialEq)]
     pub enum Event {
-        Receipt(String),
-        Budget(String),
-        Session(String),
+        Model(ModelEvent),
+        Activity(ActivityEvent),
+        Done,
+        Error(String),
     }
 }
 

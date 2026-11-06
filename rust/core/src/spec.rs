@@ -1,7 +1,7 @@
 use std::collections::BTreeSet;
 use std::env;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 pub struct Generation<'a> {
     pub module: &'a str,
@@ -270,7 +270,94 @@ fn normalize_openapi(mut value: serde_yaml::Value) -> serde_yaml::Value {
     let root = value.clone();
     inline_property_refs(&root, &mut value);
     normalize_schema_value(&mut value);
+    normalize_wire_responses(&mut value);
     value
+}
+
+// progenitor 0.14 derives every JSON response type of an operation from the
+// same `<Operation>Response` name, so an operation carrying two distinct JSON
+// error schemas (e.g. a structured x402 `PaymentRequired` 402 plus a generic
+// `ErrorResponse` 404) collapses into two response types and trips the
+// `response_types.len() <= 1` codegen assertion. The wire client only models
+// the structured payment challenge; generic 404s flow through the client's
+// error path, so the generic error response is dropped from wire generation
+// for such operations.
+fn normalize_wire_responses(value: &mut serde_yaml::Value) {
+    let Some(paths) = value
+        .get_mut("paths")
+        .and_then(serde_yaml::Value::as_mapping_mut)
+    else {
+        return;
+    };
+
+    for path in paths.values_mut() {
+        let Some(operations) = path.as_mapping_mut() else {
+            continue;
+        };
+        for operation in operations.values_mut() {
+            normalize_operation_responses(operation);
+        }
+    }
+}
+
+fn normalize_operation_responses(operation: &mut serde_yaml::Value) {
+    let Some(responses) = operation
+        .as_mapping_mut()
+        .and_then(|map| map.get_mut("responses"))
+        .and_then(serde_yaml::Value::as_mapping_mut)
+    else {
+        return;
+    };
+
+    let has_structured_error = responses
+        .iter()
+        .any(|(status, response)| is_error_status(status) && response_is_structured(response));
+    if !has_structured_error {
+        return;
+    }
+
+    let generic_errors: Vec<serde_yaml::Value> = responses
+        .iter()
+        .filter(|(status, response)| {
+            is_error_status(status) && response_is_error_ref(response)
+        })
+        .map(|(status, _)| status.clone())
+        .collect();
+    for status in generic_errors {
+        responses.remove(&status);
+    }
+}
+
+fn is_error_status(status: &serde_yaml::Value) -> bool {
+    status
+        .as_str()
+        .and_then(|code| code.trim_start_matches('\'').parse::<u16>().ok())
+        .is_some_and(|code| (400..=599).contains(&code))
+}
+
+fn response_is_structured(response: &serde_yaml::Value) -> bool {
+    if response_is_error_ref(response) {
+        return false;
+    }
+    let Some(map) = response.as_mapping() else {
+        return false;
+    };
+    if map.contains_key(serde_yaml::Value::String("content".to_string())) {
+        return true;
+    }
+    map.get(serde_yaml::Value::String("$ref".to_string()))
+        .and_then(serde_yaml::Value::as_str)
+        .is_some_and(|reference| reference.starts_with("#/components/responses/"))
+}
+
+fn response_is_error_ref(response: &serde_yaml::Value) -> bool {
+    response
+        .as_mapping()
+        .and_then(|map| map.get("$ref"))
+        .and_then(serde_yaml::Value::as_str)
+        .is_some_and(|reference| {
+            reference == "#/components/responses/ErrorResponse"
+        })
 }
 
 fn inline_property_refs(root: &serde_yaml::Value, value: &mut serde_yaml::Value) {
@@ -477,7 +564,14 @@ fn infer_json_type(value: &serde_yaml::Value) -> Option<&'static str> {
 fn endpoint(module: &str, path: &str) -> &'static str {
     match module {
         "channels" => "Channels",
-        "manowar" if path.starts_with("/mcps") || path.starts_with("/onchain") => "Connectors",
+        "manowar"
+            if path == "/"
+                || path.starts_with("/mcps")
+                || path.starts_with("/accounts")
+                || path.starts_with("/onchain") =>
+        {
+            "Connectors"
+        }
         _ => "Api",
     }
 }
@@ -553,9 +647,4 @@ fn is_reserved(value: &str) -> bool {
             | "while"
             | "yield"
     )
-}
-
-#[allow(dead_code)]
-fn normalize(path: &Path) -> String {
-    path.to_string_lossy().replace('\\', "/")
 }
