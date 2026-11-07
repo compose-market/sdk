@@ -1,7 +1,7 @@
 arazzo: 1.0.1
 info:
   title: Compose Slash Commands — Agent Stream Commands
-  version: 0.8.26
+  version: 0.8.53
   summary: |
     Slash commands are productized user/agent actions sent as the message
     field in the agent stream request. They are parsed by the runtime and
@@ -40,13 +40,13 @@ workflows:
       properties:
         agentWallet:
           type: string
-          examples: ["0xa7abfd271130c3ee5c8f8862a123f3697e75af0d"]
+          examples: ["x-env: COMPOSE_TEST_AGENT_WALLET"]
         userAddress:
           type: string
-          examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
+          examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         planPrompt:
           type: string
           description: The plan prompt — should describe a multi-step task.
@@ -61,7 +61,7 @@ workflows:
           with a draft task and returns an action event with the plan state.
           The agent also receives the prompt as a continuation message and
           generates a detailed plan breakdown.
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -87,7 +87,7 @@ workflows:
           Send /plan run to start executing the first task. The runtime
           marks the first todo task as "doing" and passes the task title
           to the agent as a continuation message.
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -120,8 +120,8 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         goalObjective:
           type: string
           description: |
@@ -136,7 +136,7 @@ workflows:
         summary: |
           Send /goal <objective> as the message. The runtime creates an
           active goal and the agent begins working on it.
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -159,7 +159,7 @@ workflows:
         summary: |
           Send a follow-up message in the same thread. The agent continues
           working on the goal. The goal's heartbeat is updated.
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -181,7 +181,7 @@ workflows:
       - stepId: goal_status
         summary: |
           Send /goal status to check the current goal state.
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -212,8 +212,8 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         mode:
           type: string
           enum: [solo, swarm]
@@ -222,7 +222,7 @@ workflows:
           type: string
     steps:
       - stepId: set_mode
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -253,8 +253,8 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         value:
           type: string
           enum: [on, off]
@@ -262,7 +262,7 @@ workflows:
           type: string
     steps:
       - stepId: toggle_sandbox
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -293,8 +293,8 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         value:
           type: string
           enum: [on, off]
@@ -302,7 +302,7 @@ workflows:
           type: string
     steps:
       - stepId: toggle_proof
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -333,13 +333,13 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         threadId:
           type: string
     steps:
       - stepId: list_threads
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -370,13 +370,13 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         threadId:
           type: string
     steps:
       - stepId: list_artifacts
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -407,13 +407,13 @@ workflows:
         userAddress:
           type: string
         network:
-          type: integer
-          examples: [43113]
+          type: string
+          examples: ["eip155:5042002"]
         threadId:
           type: string
     steps:
       - stepId: get_receipt
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path

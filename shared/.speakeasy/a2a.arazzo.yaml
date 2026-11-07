@@ -1,26 +1,89 @@
 arazzo: 1.0.1
 info:
-  title: Compose A2A — Agent-to-Agent x402 Payment & Stream
-  version: 0.8.26
+  title: Compose A2A — x402-Paid Agent Calls (Any Scheme, Any Network)
+  version: 0.8.53
   summary: |
-    Complete recipe for calling any Compose agent from another agent, a shell
-    script, or any HTTP client using x402 v2 payments. Covers all three EVM
-    payment schemes (exact, upto, batch-settlement), the PAYMENT-SIGNATURE
-    header format, channel recovery for batch-settlement, SSE stream parsing,
-    and post-call feedback.
+    A skill-style walkthrough for calling ANY Compose Market agent over x402 v2
+    payments. Written for any Manowar agent, shell script, or HTTP client — no
+    Compose-specific secrets, wallets, or endpoints are assumed. Everything
+    identity- or key-related is supplied by the caller at runtime.
 
-    Key points:
-    - The client sends a request, gets 402 back with payment requirements.
-    - The client creates a signed payment payload using x402Client.
-    - The client base64url-encodes the payload and sends it in the
-      PAYMENT-SIGNATURE header (NOT X-PAYMENT) on the retry.
-    - For batch-settlement, the signer MUST be created with a publicClient
-      (createPublicClient + http(rpcUrl)) so the SDK can recover channel
-      state from onchain. Without this, you get
-      "invalid_batch_settlement_evm_cumulative_below_claimed".
-    - The createPaymentPayload call needs the full 402 challenge spread
-      AND a paymentRequirements field set to challenge.accepts.
-    - The response is an SSE stream with data: lines containing typed events.
+    ## The x402 model in one paragraph
+    x402 is HTTP-native payment. A client calls a protected resource; the server
+    answers `402 Payment Required` with a `PAYMENT-REQUIRED` header (base64 JSON)
+    describing what it accepts. The client signs a `PaymentPayload` with its
+    wallet, base64url-encodes it, and retries the SAME request with a
+    `PAYMENT-SIGNATURE` header. The server verifies and settles, then returns the
+    resource plus a `PAYMENT-RESPONSE` header (base64 JSON) describing the
+    settlement outcome. Three headers carry the whole protocol:
+
+      | Header              | Direction       | Contents                          |
+      |---------------------|-----------------|-----------------------------------|
+      | PAYMENT-REQUIRED    | server -> client| base64 PaymentRequired (the 402)  |
+      | PAYMENT-SIGNATURE   | client -> server| base64url PaymentPayload (retry)  |
+      | PAYMENT-RESPONSE    | server -> client| base64 SettlementResponse (result)|
+
+    ## Choosing a scheme
+    The 402 `accepts[]` array lists `{scheme, network, asset, amount, payTo}`.
+    Pick the entry whose `scheme` + `network` you can pay; the SDK does this for
+    you when you register a scheme for a network namespace (e.g. `eip155:*`).
+      - `exact`            fixed price; buyer signs for exactly `amount`.
+                           One on-chain transfer per request. No pre-funding.
+      - `upto`             usage-based; buyer signs for the max, seller settles
+                           the actual amount (<= max). No pre-funding.
+      - `batch-settlement` high-throughput; buyer deposits into an escrow channel
+                           ONCE, then signs off-chain CUMULATIVE vouchers per
+                           request. Seller verifies instantly and claims on-chain
+                           in batches. This is the production path for agents.
+
+    ## batch-settlement channel lifecycle (the sophisticated part)
+      1. Deposit  — first payment opens (or tops up) a channel by depositing
+                    ERC-20 into escrow (EIP-3009 / Permit2, relayed by the
+                    facilitator). Sized by `depositMultiplier` (default 5x the
+                    per-request max) or a custom `depositStrategy`.
+      2. Voucher  — every subsequent request signs a CUMULATIVE voucher for the
+                    channel's total claimable amount. No new deposit while the
+                    channel balance covers the voucher.
+      3. Verify   — server verifies the voucher off-chain and serves the response
+                    immediately (no on-chain wait per request).
+      4. Claim    — the server's channel manager claims the latest vouchers from
+                    many channels in one on-chain transaction.
+      5. Settle   — claimed funds are swept to the receiver.
+      6. Refund   — idle channels can be cooperatively refunded.
+
+    ### Multi-turn continuation — the rule that matters
+    A batch-settlement channel is STATEFUL across requests. The client SDK keeps
+    channel state in memory and can always recover it from on-chain state or a
+    corrective 402. Therefore:
+      - REUSE one `x402Client` + scheme instance across all turns of a session
+        (use `wrapFetchWithPayment(fetch, client)`), OR persist channel state
+        (`FileClientChannelStorage`) so a fresh process can recover it.
+      - Do NOT mint a brand-new deposit payload for every turn. After the channel
+        is open, later turns must be cumulative vouchers against it. Re-sending a
+        deposit that raises the channel ceiling each turn is what causes
+        "immutable backing mismatch" / "deposit requirements do not match" errors.
+      - The signer MUST be built with a publicClient
+        (`toClientEvmSigner(account, createPublicClient({transport:http(rpc)}))`)
+        so the SDK can read channel state on-chain. Without it you get
+        "invalid_batch_settlement_evm_cumulative_below_claimed".
+
+    ## Terminal (curl) pattern — any scheme
+    curl cannot sign EVM payloads, so the shell flow is: (1) curl the 402 and
+    read `PAYMENT-REQUIRED`; (2) sign it with a one-line wallet helper that prints
+    the base64url `PAYMENT-SIGNATURE`; (3) curl the same request again with that
+    header. Step 2 is the only scheme-specific part — swap the scheme class
+    (`ExactEvmScheme` / `UptoEvmScheme` / `BatchSettlementEvmScheme`).
+
+    ## Compose request shape
+    POST {baseUrl}/agent/{agentWallet}/stream
+      headers: Content-Type: application/json
+               x-session-user-address: {payerWallet}
+               x-network-id: {caip2NetworkId}        # e.g. eip155:5042002
+               x-run-id: {rootRunId}                 # stable run/arc id (optional)
+      body:    {"message": "...", "threadId": "..."}
+    A paid retry repeats the SAME body and adds `PAYMENT-SIGNATURE`. The response
+    is an SSE stream (`data:` lines) ending in a `done` frame with usage.
+
 sourceDescriptions:
   - name: manowar
     url: ../specs/manowar.openapi.yaml
@@ -29,76 +92,114 @@ sourceDescriptions:
     url: ../specs/x402.openapi.yaml
     type: openapi
 x-speakeasy-test-server:
-  baseUrl: "x-env: COMPOSE_API_TEST_URL; https://api.compose.market"
+  baseUrl: "x-env: COMPOSE_RUNTIME_BASE_URL; https://runtime.compose.market"
 
 workflows:
-  - workflowId: a2a_agent_x402_batch_settlement
+  # ===========================================================================
+  # 1. batch-settlement — production, multi-turn, stateful channel
+  # ===========================================================================
+  - workflowId: a2a_x402_batch_settlement_multiturn
     summary: |
-      The production path for Compose agents. The FACILITATOR_KEY has a
-      pre-funded batch-settlement channel on Arc Testnet (network eip155:5042002).
-      Each request signs an off-chain cumulative voucher; the server verifies
-      instantly and claims in batches. No per-request onchain tx needed.
+      The production path for repeated agent calls. Opens an escrow channel on the
+      first paid turn (deposit), then pays every later turn with a cumulative
+      voucher against the SAME channel. Demonstrates correct multi-turn
+      continuation: one client/scheme instance reused across turns, channel state
+      recovered from on-chain, no per-turn re-deposit.
 
-      Prerequisites:
-      - Node.js with @x402/core, @x402/evm, and viem installed
-      - A funded EVM wallet with an open batch-settlement channel
-      - The wallet's private key
+      Prerequisites (all supplied by the caller, nothing hardcoded):
+        - Node.js with @x402/fetch (or @x402/core), @x402/evm, and viem.
+        - An EVM private key with enough ERC-20 (e.g. USDC) to fund the channel.
+        - An RPC endpoint for the target network (for on-chain channel recovery).
 
-      Key difference from exact/upto: the signer MUST be created with
-      toClientEvmSigner(account, publicClient) where publicClient is
-      createPublicClient({ transport: http(rpcUrl) }). This gives the
-      signer readContract capability for channel recovery.
+      Signing setup (batch-settlement REQUIRES a publicClient):
+        const account      = privateKeyToAccount(process.env.EVM_PRIVATE_KEY);
+        const publicClient = createPublicClient({ transport: http(process.env.EVM_RPC_URL) });
+        const signer       = toClientEvmSigner(account, publicClient);
+        const scheme       = new BatchSettlementEvmScheme(signer, {
+          depositPolicy: { depositMultiplier: 5 },   // deposit 5x per-request max
+        });
+        const client = new x402Client();
+        client.register("eip155:*", scheme);
+        const fetchWithPayment = wrapFetchWithPayment(fetch, client);
 
-      The PAYMENT-SIGNATURE header is base64url-encoded (not base64).
+      Multi-turn: call `fetchWithPayment(url, init)` for EVERY turn with the same
+      `client`. The first 402 triggers the deposit; later 402s produce cumulative
+      vouchers. If a process restarts, the SDK recovers the channel from on-chain
+      (publicClient) or a corrective 402 — do not create a fresh deposit.
+
+      Terminal (curl) flow:
+        # turn 1 — discover
+        curl -isS -X POST "$BASE/agent/$AGENT/stream" \
+          -H 'Content-Type: application/json' \
+          -H "x-session-user-address: $PAYER" \
+          -H "x-network-id: $NETWORK" \
+          -d '{"message":"hello","threadId":"t1"}' -o /dev/null -D -
+        # read the PAYMENT-REQUIRED header (base64 JSON) from the 402
+
+        # sign it (one-line helper; prints base64url PAYMENT-SIGNATURE)
+        SIG=$(node sign.mjs batch-settlement "$PAYMENT_REQUIRED_B64")
+
+        # turn 1 — paid retry
+        curl -N -X POST "$BASE/agent/$AGENT/stream" \
+          -H 'Content-Type: application/json' \
+          -H "x-session-user-address: $PAYER" \
+          -H "x-network-id: $NETWORK" \
+          -H "PAYMENT-SIGNATURE: $SIG" \
+          -d '{"message":"hello","threadId":"t1"}'
+
+        # turn 2..N — reuse the SAME client/channel (cumulative voucher), or
+        # recover channel state first; never mint a new deposit per turn.
     inputs:
       type: object
-      required: [agentWallet, userAddress, network, message, privateKey, rpcUrl]
+      required: [agentWallet, userAddress, network, message, threadId]
       properties:
         agentWallet:
           type: string
-          description: The deployed Compose agent's wallet address.
-          examples: ["0xa7abfd271130c3ee5c8f8862a123f3697e75af0d"]
+          description: Target agent's wallet address (any deployed Compose agent).
+          examples: ["x-env: COMPOSE_TEST_AGENT_WALLET"]
         userAddress:
           type: string
-          description: The caller's EVM wallet address.
-          examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
+          description: Payer/caller EVM wallet address.
+          examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
         network:
           type: string
-          description: CAIP-2 chain id (eip155:5042002 = Arc Testnet).
-          examples: [eip155:5042002]
+          description: CAIP-2 network id to pay on (must match an `accepts[]` entry).
+          examples: ["eip155:5042002"]
         message:
           type: string
-          description: The prompt to send to the agent.
-          examples: ["Hey, what do you do?"]
+          description: Prompt to send to the agent.
+          examples: ["Summarize the x402 payment flow."]
         threadId:
           type: string
-          description: Stable conversation identifier for memory continuity.
-          examples: ["a2a-thread-1"]
+          description: Stable conversation id for memory continuity across turns.
+          examples: ["a2a-batch-thread"]
+        rootRunId:
+          type: string
+          description: Optional stable run/arc id (x-run-id) binding the payment channel.
+          examples: ["x-env: COMPOSE_TEST_ROOT_RUN_ID"]
         privateKey:
           type: string
-          description: EVM private key (0x-prefixed) with a funded channel.
-          examples: ["0xYOUR_PRIVATE_KEY"]
+          description: Payer EVM private key (0x-prefixed). Never hardcoded; from env.
+          examples: ["x-env: EVM_PRIVATE_KEY"]
         rpcUrl:
           type: string
-          description: RPC endpoint for the chain (needed for channel recovery).
-          examples: ["https://arc-testnet.g.alchemy.com/v2/YOUR_KEY"]
+          description: RPC endpoint for `network`, used for on-chain channel recovery.
+          examples: ["x-env: EVM_RPC_URL"]
+        paymentSignature:
+          type: string
+          description: >-
+            base64url PaymentPayload signed from the discover step's complete
+            PAYMENT-REQUIRED. For turn 1 this embeds the deposit; for turn N>1 it
+            is a cumulative voucher against the already-open channel.
+          examples: ["x-env: COMPOSE_TEST_PAYMENT_SIGNATURE"]
 
     steps:
       - stepId: discover
         summary: |
-          Send the request without payment. The server responds with 402
-          containing the payment requirements (scheme, network, asset, amount).
-
-          Request:
-            POST /agent/{agentWallet}/stream
-            Headers: Content-Type, x-session-user-address, x-network-id
-            Body: { message, threadId }
-
-          Response: 402 with JSON body containing:
-            - x402Version: 2
-            - accepts: [{ scheme, network, asset, amount, payTo, ... }]
-            - extensions: { compose-metering-v1, compose-payment-intent-v1 }
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+          Send the request with no payment. Expect `402` and capture the complete
+          `PAYMENT-REQUIRED` object (scheme, network, asset, amount, payTo, extra).
+          Pass this ENTIRE object to the signer in the next step — do not trim it.
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -119,45 +220,16 @@ workflows:
         outputs:
           paymentRequired: $response.body
 
-      - stepId: paid_stream
+      - stepId: paid_turn_1
         summary: |
-          Create the signed payment payload and retry with PAYMENT-SIGNATURE.
+          Sign the complete 402 challenge and retry with PAYMENT-SIGNATURE. For the
+          FIRST turn the payload opens the channel (deposit). Expect `200` + SSE.
 
-          Node.js code to create the payment header:
-          ```
-          const { privateKeyToAccount } = require("viem/accounts");
-          const { createPublicClient, http } = require("viem");
-          const { x402Client } = require("@x402/core/client");
-          const { BatchSettlementEvmScheme, toClientEvmSigner } = require("@x402/evm");
-
-          const account = privateKeyToAccount(privateKey);
-          const publicClient = createPublicClient({ transport: http(rpcUrl) });
-          const signer = toClientEvmSigner(account, publicClient);
-          const client = new x402Client();
-          client.register("eip155:*", new BatchSettlementEvmScheme(signer, { rpcUrl }));
-
-          const payload = await client.createPaymentPayload({
-            ...challenge,
-            paymentRequirements: challenge.accepts,
-          });
-          const header = Buffer.from(JSON.stringify(payload))
-            .toString("base64")
-            .replace(/\+/g, "-")
-            .replace(/\//g, "_")
-            .replace(/=+$/, "");
-          ```
-
-          Send the retry with:
-            Headers: same as step 1 + PAYMENT-SIGNATURE: <base64url payload>
-            Body: same as step 1
-
-          Response: 200 with SSE stream containing:
-            - timing events (msm_start, msm_end, model_start, first_text_delta)
-            - text deltas (choices[0].delta.content)
-            - tool_start/tool_end events
-            - done event with usage stats
-            - receipt event with settlement details
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+          Signing helper (Node, batch-settlement):
+            const payload = await client.createPaymentPayload(paymentRequired);
+            const header  = Buffer.from(JSON.stringify(payload)).toString("base64")
+              .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -168,6 +240,47 @@ workflows:
           - name: x-network-id
             in: header
             value: "$inputs.network"
+          - name: x-run-id
+            in: header
+            value: "$inputs.rootRunId"
+          - name: PAYMENT-SIGNATURE
+            in: header
+            value: "$inputs.paymentSignature"
+        requestBody:
+          contentType: application/json
+          payload:
+            message: "$inputs.message"
+            threadId: "$inputs.threadId"
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          runId: $response.header.x-run-id
+
+      - stepId: paid_turn_n_continuation
+        summary: |
+          Subsequent turn on the SAME channel. Reuse the same x402Client/scheme (or
+          recover channel state via publicClient / corrective 402). The SDK signs a
+          CUMULATIVE voucher — not a new deposit — so the channel ceiling is not
+          raised and no "immutable backing mismatch" occurs. Same body, new voucher
+          header, `200` + SSE.
+
+          Anti-pattern (do NOT do this): constructing a fresh scheme per turn and
+          letting it compute a bigger deposit each time. That re-opens/raises the
+          channel and is rejected by the server's immutable channel backing.
+        operationId: $sourceDescriptions.manowar.stream_create
+        parameters:
+          - name: walletAddress
+            in: path
+            value: "$inputs.agentWallet"
+          - name: x-session-user-address
+            in: header
+            value: "$inputs.userAddress"
+          - name: x-network-id
+            in: header
+            value: "$inputs.network"
+          - name: x-run-id
+            in: header
+            value: "$inputs.rootRunId"
           - name: PAYMENT-SIGNATURE
             in: header
             value: "$inputs.paymentSignature"
@@ -183,8 +296,9 @@ workflows:
 
       - stepId: feedback
         summary: |
-          Optional: submit structured feedback to train the reputation graph.
-        operationId: $sourceDescriptions.x402.feedback_submit
+          Optional: submit structured feedback for the reputation graph after a
+          successful run.
+        operationId: $sourceDescriptions.x402.submit
         parameters:
           - name: x-session-user-address
             in: header
@@ -200,9 +314,9 @@ workflows:
               id: "$inputs.agentWallet"
             rating: 5
             category: integration
-            message: "Worked first try."
+            message: "Paid call completed successfully."
             context:
-              runId: $steps.paid_stream.outputs.runId
+              runId: $steps.paid_turn_1.outputs.runId
               network: "$inputs.network"
               agentWallet: "$inputs.agentWallet"
               endpoint:
@@ -211,43 +325,58 @@ workflows:
         successCriteria:
           - condition: $statusCode == 201
 
-  - workflowId: a2a_agent_x402_exact
+  # ===========================================================================
+  # 2. exact — fixed price, one-shot, no pre-funding
+  # ===========================================================================
+  - workflowId: a2a_x402_exact_oneshot
     summary: |
-      Fixed-price path for one-shot calls. No pre-funding needed — the client
-      signs an EIP-3009 transferWithAuthorization for the exact amount.
+      Fixed-price single call. The buyer signs an EIP-3009 transferWithAuthorization
+      (USDC) or a Permit2 approval for EXACTLY the advertised `amount`; the
+      facilitator settles that one transfer. No channel, no pre-funding, no
+      publicClient needed.
 
-      Use this when:
-      - You don't have a batch-settlement channel
-      - You're making a single call (not repeated)
-      - The server advertises scheme: "exact" in the 402
+      Use when: the 402 advertises `scheme: "exact"`, or you are making a single
+      call and do not want to open a batch-settlement channel.
 
-      The signer does NOT need a publicClient for exact scheme.
-      Use ExactEvmScheme instead of BatchSettlementEvmScheme.
+      Signing setup (no publicClient required for exact):
+        const signer = privateKeyToAccount(process.env.EVM_PRIVATE_KEY);
+        const client = new x402Client();
+        client.register("eip155:*", new ExactEvmScheme(signer));
+        const fetchWithPayment = wrapFetchWithPayment(fetch, client);
+
+      Terminal (curl) flow: identical discover -> sign -> retry as batch-settlement,
+      but the helper registers ExactEvmScheme:
+        SIG=$(node sign.mjs exact "$PAYMENT_REQUIRED_B64")
     inputs:
       type: object
-      required: [agentWallet, userAddress, network, message, privateKey]
+      required: [agentWallet, userAddress, network, message, threadId]
       properties:
         agentWallet:
           type: string
-          examples: ["0xa7abfd271130c3ee5c8f8862a123f3697e75af0d"]
+          examples: ["x-env: COMPOSE_TEST_AGENT_WALLET"]
         userAddress:
           type: string
-          examples: ["0x058271e764154c322f3d3ddc18af44f7d91b1c80"]
+          examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
         network:
           type: string
-          examples: [eip155:5042002]
+          examples: ["eip155:5042002"]
         message:
           type: string
           examples: ["What can you do?"]
         threadId:
           type: string
-          examples: ["a2a-exact-1"]
+          examples: ["a2a-exact-thread"]
         privateKey:
           type: string
-          description: EVM private key with sufficient USDC balance.
+          description: EVM private key with enough ERC-20 for the single charge.
+          examples: ["x-env: EVM_PRIVATE_KEY"]
+        paymentSignature:
+          type: string
+          description: base64url PaymentPayload (exact) signed from the discover challenge.
+          examples: ["x-env: COMPOSE_TEST_PAYMENT_SIGNATURE"]
     steps:
       - stepId: discover
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -267,17 +396,10 @@ workflows:
           - condition: $statusCode == 402
         outputs:
           paymentRequired: $response.body
-
       - stepId: paid_stream
         summary: |
-          For exact scheme, use ExactEvmScheme (no publicClient needed):
-          ```
-          const { ExactEvmScheme, toClientEvmSigner } = require("@x402/evm");
-          const signer = toClientEvmSigner(privateKeyToAccount(privateKey));
-          const client = new x402Client();
-          client.register("eip155:*", new ExactEvmScheme(signer));
-          ```
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+          Sign with ExactEvmScheme and retry with PAYMENT-SIGNATURE. Expect 200 + SSE.
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -301,34 +423,58 @@ workflows:
         outputs:
           runId: $response.header.x-run-id
 
-  - workflowId: a2a_agent_x402_upto
+  # ===========================================================================
+  # 3. upto — usage-based, sign for max, settle actual
+  # ===========================================================================
+  - workflowId: a2a_x402_upto_metered
     summary: |
-      Usage-based path for metered calls (LLM token billing). The client
-      signs a Permit2 authorization for a maximum amount; the server settles
-      for the actual usage after processing.
+      Usage-based single call (e.g. LLM token billing). The buyer signs once for the
+      advertised MAXIMUM; after processing the server settles the ACTUAL amount
+      (<= max) via a settlement override. On EVM this uses Permit2 (the settled
+      amount is unknown at signing time). No channel, no publicClient needed.
 
-      Use UptoEvmScheme — same setup as exact but the server charges less
-      than or equal to the signed maximum.
+      Use when: the 402 advertises `scheme: "upto"` for metered resources.
+
+      Signing setup:
+        const signer = privateKeyToAccount(process.env.EVM_PRIVATE_KEY);
+        const client = new x402Client();
+        client.register("eip155:*", new UptoEvmScheme(signer));
+        const fetchWithPayment = wrapFetchWithPayment(fetch, client);
+
+      Terminal (curl) flow: same discover -> sign -> retry; helper uses UptoEvmScheme:
+        SIG=$(node sign.mjs upto "$PAYMENT_REQUIRED_B64")
+
+      The final charge appears in the PAYMENT-RESPONSE header / `done` SSE frame
+      usage; it may be less than the signed maximum.
     inputs:
       type: object
-      required: [agentWallet, userAddress, network, message, privateKey]
+      required: [agentWallet, userAddress, network, message, threadId]
       properties:
         agentWallet:
           type: string
+          examples: ["x-env: COMPOSE_TEST_AGENT_WALLET"]
         userAddress:
           type: string
+          examples: ["x-env: COMPOSE_TEST_USER_ADDRESS"]
         network:
           type: string
-          examples: [eip155:5042002]
+          examples: ["eip155:5042002"]
         message:
           type: string
+          examples: ["Generate a short summary."]
         threadId:
           type: string
+          examples: ["a2a-upto-thread"]
         privateKey:
           type: string
+          examples: ["x-env: EVM_PRIVATE_KEY"]
+        paymentSignature:
+          type: string
+          description: base64url PaymentPayload (upto) signed from the discover challenge.
+          examples: ["x-env: COMPOSE_TEST_PAYMENT_SIGNATURE"]
     steps:
       - stepId: discover
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path
@@ -348,17 +494,11 @@ workflows:
           - condition: $statusCode == 402
         outputs:
           paymentRequired: $response.body
-
       - stepId: paid_stream
         summary: |
-          For upto scheme, use UptoEvmScheme:
-          ```
-          const { UptoEvmScheme, toClientEvmSigner } = require("@x402/evm");
-          const signer = toClientEvmSigner(privateKeyToAccount(privateKey));
-          const client = new x402Client();
-          client.register("eip155:*", new UptoEvmScheme(signer));
-          ```
-        operationId: $sourceDescriptions.manowar.agents_stream_create
+          Sign with UptoEvmScheme and retry with PAYMENT-SIGNATURE. Expect 200 + SSE;
+          the settled amount (<= max) is reported in PAYMENT-RESPONSE / done frame.
+        operationId: $sourceDescriptions.manowar.stream_create
         parameters:
           - name: walletAddress
             in: path

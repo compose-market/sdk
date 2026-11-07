@@ -33,7 +33,7 @@ generation:
     skipResponseBodyAssertions: false
   telemetryEnabled: false
 typescript:
-  version: 0.8.26
+  version: 0.8.53
   acceptHeaderEnum: false
   additionalDependencies:
     dependencies: {}

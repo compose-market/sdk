@@ -1,4 +1,4 @@
-speakeasyVersion: 1.791.0
+speakeasyVersion: 1.808.1
 sources:
     channels:
         sourceNamespace: channels
@@ -16,11 +16,11 @@ sources:
             - 0.8.19
     manowar:
         sourceNamespace: manowar
-        sourceRevisionDigest: sha256:52938daa621f941913495cd4ca837965e49d7ffe4901904cbff0d4353a307e24
-        sourceBlobDigest: sha256:805ec8c14be8afbb58f8daccd691200679ccf0eaecd4c98cca3c742fcc341451
+        sourceRevisionDigest: sha256:8f4307fa7756172f1be520c3e10cbfa17e2770df3d98947e25bf39d6b8a13c1b
+        sourceBlobDigest: sha256:ec02f6fb6d5c6a9306c2430de6f329ed190c1918be964fe8227e4a48bcf95877
         tags:
             - latest
-            - 0.8.19
+            - 0.8.41
     memory:
         sourceNamespace: memory
         sourceRevisionDigest: sha256:c73f67a0386e2342b8602f63e2b70fd342ab7e33b1582862eea1a28ed1a28d42
@@ -53,10 +53,10 @@ targets:
     manowar:
         source: manowar
         sourceNamespace: manowar
-        sourceRevisionDigest: sha256:52938daa621f941913495cd4ca837965e49d7ffe4901904cbff0d4353a307e24
-        sourceBlobDigest: sha256:805ec8c14be8afbb58f8daccd691200679ccf0eaecd4c98cca3c742fcc341451
+        sourceRevisionDigest: sha256:8f4307fa7756172f1be520c3e10cbfa17e2770df3d98947e25bf39d6b8a13c1b
+        sourceBlobDigest: sha256:ec02f6fb6d5c6a9306c2430de6f329ed190c1918be964fe8227e4a48bcf95877
         codeSamplesNamespace: manowar-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:0962480611362b73ee2d2460dc6495654135a08a2643eb21c2cadaf842044f5b
+        codeSamplesRevisionDigest: sha256:62e393e132ab2bfc7e5ed0f511142f741c8c6bc73d91f215f9acd2923bdd7b70
     memory:
         source: memory
         sourceNamespace: memory
@@ -70,7 +70,7 @@ targets:
         sourceRevisionDigest: sha256:00280ae49309c407b36fd2d9ba1183a9837013caadbc36e4894e3c0520a0a9df
         sourceBlobDigest: sha256:3251cf368555cb5a1666dff42b7a060f7d3eaabba6ebc8ff362019db737a975e
         codeSamplesNamespace: x-402-typescript-code-samples
-        codeSamplesRevisionDigest: sha256:79d4ce0b2776ed2725c4bd1192acc2ee21cdd5d114815dc2b97c10bef56f6eaa
+        codeSamplesRevisionDigest: sha256:dc898d87779b4d874350f404d0444d1831cfa33022ff7149697ecde8a0a0066f
 workflow:
     workflowVersion: 1.0.0
     speakeasyVersion: latest

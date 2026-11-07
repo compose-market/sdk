@@ -2,7 +2,7 @@ arazzo: 1.0.1
 info:
   title: Compose Universal Inference Workflow
   summary: Catalog-driven third-party workflow for every native Compose inference modality.
-  version: 0.8.26
+  version: 0.8.53
 sourceDescriptions:
   - name: inference
     url: ../specs/inference.openapi.yaml
@@ -32,11 +32,11 @@ workflows:
           examples: ["Return exactly: ok"]
     steps:
       - stepId: list_models
-        operationId: $sourceDescriptions.inference.models_list
+        operationId: $sourceDescriptions.inference.list
         successCriteria:
           - condition: $statusCode == 200
       - stepId: get_model
-        operationId: $sourceDescriptions.inference.models_get
+        operationId: $sourceDescriptions.inference.get
         parameters:
           - name: model
             in: path
@@ -44,7 +44,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: get_model_params
-        operationId: $sourceDescriptions.inference.models_params_get
+        operationId: $sourceDescriptions.inference.params_get
         parameters:
           - name: model
             in: path
@@ -52,7 +52,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: stream_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -89,7 +89,7 @@ workflows:
           examples: [43113]
     steps:
       - stepId: text_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -109,7 +109,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: image_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -123,13 +123,13 @@ workflows:
         requestBody:
           contentType: application/json
           payload:
-            model: gpt-image-1
+            model: gpt-image-2
             stream: true
             input: "A small cyan cube on a black table"
         successCriteria:
           - condition: $statusCode == 200
       - stepId: audio_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -149,7 +149,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: transcription_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -172,7 +172,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: video_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
@@ -193,7 +193,7 @@ workflows:
         successCriteria:
           - condition: $statusCode == 200
       - stepId: embedding_response
-        operationId: $sourceDescriptions.inference.inference_responses_create
+        operationId: $sourceDescriptions.inference.responses_create
         parameters:
           - name: Authorization
             in: header
