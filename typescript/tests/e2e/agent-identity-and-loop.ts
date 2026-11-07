@@ -20,12 +20,12 @@ import { dirname, resolve } from "node:path";
 import { config as loadEnv } from "dotenv";
 loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../../runtime/.env") });
 import { createPublicClient, http } from "viem";
-import { avalancheFuji } from "viem/chains";
 import { ComposeSDK, createPrivateKeyX402EvmWallet, type RunEvent } from "@compose-market/sdk";
 
 const COMPOSE_API_URL = (process.env.COMPOSE_API_URL || "https://api.compose.market").replace(/\/+$/, "");
+const COMPOSE_RUNTIME_URL = (process.env.COMPOSE_RUNTIME_URL || "https://runtime.compose.market").replace(/\/+$/, "");
 const FACTORY = (process.env.AGENT_FACTORY_CONTRACT || "").trim() as `0x${string}`;
-const FUJI_RPC = (process.env.AVALANCHE_FUJI_RPC || "https://api.avax-test.network/ext/bc/C/rpc").trim();
+const ARC_TESTNET_RPC = (process.env.ARC_TESTNET_RPC || "https://arc-testnet.g.alchemy.com/v2/o8G3swVZ3cdpMzHKD6HWDpvzaNCgLrmX").trim();
 const PINNED_AGENT = (process.env.AGENT_WALLET || "").trim().toLowerCase();
 const FACILITATOR_KEY = process.env.FACILITATOR_KEY?.trim();
 const CHAIN_ID = 43113;
@@ -100,7 +100,7 @@ async function fetchAgentCard(cardCid: string): Promise<Record<string, unknown> 
 }
 
 async function discoverFujiAgents(): Promise<AgentSummary[]> {
-    const client = createPublicClient({ chain: avalancheFuji, transport: http(FUJI_RPC) });
+    const client = createPublicClient({ chain: arcTestnet, transport: http(ARC_TESTNET_RPC) });
     const total = await client.readContract({
         address: FACTORY,
         abi: FACTORY_ABI,
@@ -183,12 +183,13 @@ interface StreamTrace {
 function buildSdk(userAddress: string): ComposeSDK {
     const wallet = createPrivateKeyX402EvmWallet({
         privateKey: FACILITATOR_KEY!,
-        rpcUrl: FUJI_RPC,
+        rpcUrl: ARC_TESTNET_RPC,
     });
     const sdk = new ComposeSDK({
         baseUrl: COMPOSE_API_URL,
+        runtimeUrl: COMPOSE_RUNTIME_URL,
         userAddress,
-        network: "eip155:43113" as const,
+        network: "eip155:5042002" as const,
         x402Signer: wallet.x402Signer,
     });
     return sdk;
@@ -290,7 +291,7 @@ async function probeMultiStep(sdk: ComposeSDK, agent: AgentSummary, userAddress:
     const trace = await streamChat(sdk, agent, userAddress, message);
     return {
         pass: trace.toolEnds.length >= 1,
-        reason: `tool_ends=${trace.toolEnds.length} (${trace.toolEnds.join(", ") || "none"})`,
+        reason: `completedTools=${trace.toolEnds.length} (${trace.toolEnds.join(", ") || "none"})`,
         trace,
     };
 }
@@ -385,8 +386,7 @@ async function submitRunFeedback(
         labels: ["a2a", "x402", "e2e"],
         context: {
             agentWallet: agent.agentWallet.toString(),
-            agentWallet: agent.walletAddress,
-            network: "eip155:43113" as const,
+            network: "eip155:5042002" as const,
             endpoint: {
                 method: "POST",
                 path: `/agent/${agent.walletAddress}/stream`,
@@ -415,7 +415,7 @@ async function submitRunFeedback(
 }
 
 async function main() {
-    const wallet = createPrivateKeyX402EvmWallet({ privateKey: FACILITATOR_KEY!, rpcUrl: FUJI_RPC });
+    const wallet = createPrivateKeyX402EvmWallet({ privateKey: FACILITATOR_KEY!, rpcUrl: ARC_TESTNET_RPC });
     const userAddress = wallet.address.toLowerCase();
     console.log(`[e2e] api=${COMPOSE_API_URL} factory=${FACTORY} userAddress=${userAddress}`);
     const agent = await pickAgent();
