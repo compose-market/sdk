@@ -408,6 +408,7 @@ test("receipts.list returns authenticated cumulative receipt history", async () 
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
         });
