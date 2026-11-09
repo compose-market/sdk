@@ -196,11 +196,15 @@ test("generated function exports do not repeat the same namespace twice", async 
 test("manowar connector contracts use the direct production connectors Worker routes", async () => {
     const spec = await readFile(new URL("specs/manowar.openapi.yaml", SHARED_ROOT), "utf-8");
     const generated = await Promise.all([
+        "generated/manowar/src/funcs/connectors-catalog-get.ts",
         "generated/manowar/src/funcs/connectors-mcp-search.ts",
         "generated/manowar/src/funcs/connectors-mcp-spawn-get.ts",
         "generated/manowar/src/funcs/connectors-mcp-actions-list.ts",
         "generated/manowar/src/funcs/connectors-mcp-action-execute.ts",
         "generated/manowar/src/funcs/connectors-mcp-inspect.ts",
+        "generated/manowar/src/funcs/connectors-accounts-catalog-get.ts",
+        "generated/manowar/src/funcs/connectors-accounts-toolkits-list.ts",
+        "generated/manowar/src/funcs/connectors-accounts-toolkit-actions-list.ts",
         "generated/manowar/src/funcs/connectors-onchain-list.ts",
         "generated/manowar/src/funcs/connectors-onchain-get.ts",
         "generated/manowar/src/funcs/connectors-onchain-action-get.ts",
@@ -209,16 +213,24 @@ test("manowar connector contracts use the direct production connectors Worker ro
     const generatedSource = generated.join("\n");
 
     assert.match(spec, /url: https:\/\/connectors\.compose\.market/);
+    assert.match(spec, /"\/":/);
     assert.match(spec, /"\/mcps\/search":/);
     assert.match(spec, /"\/mcps\/\{serverId\}\/spawn":/);
     assert.match(spec, /"\/mcps\/\{serverId\}\/execute\/\{command\}":/);
     assert.match(spec, /"\/mcps\/\{serverId\}\/inspect":/);
+    assert.match(spec, /"\/accounts":/);
+    assert.match(spec, /"\/accounts\/toolkits":/);
     assert.match(spec, /"\/onchain\/\{connectorId\}":/);
     assert.match(spec, /"\/onchain\/\{connectorId\}\/execute\/\{command\}":/);
+    assert.doesNotMatch(spec, /"\/search":/);
+    assert.doesNotMatch(spec, /"\/accounts\/meta":/);
+    assert.doesNotMatch(spec, /"\/accounts\/search":/);
+    assert.doesNotMatch(spec, /"\/connectors\//);
     assert.doesNotMatch(spec, /"\/api\/(?:mcps|onchain)(?:\/|")/);
     assert.doesNotMatch(generatedSource, /\/onchain\/plugins/);
     assert.doesNotMatch(generatedSource, /pathToFunc\("\/api\/(?:mcps|onchain)/);
     assert.match(generatedSource, /pathToFunc\("\/mcps/);
+    assert.match(generatedSource, /pathToFunc\("\/accounts/);
     assert.match(generatedSource, /pathToFunc\("\/onchain/);
     assert.match(generatedSource, /ServerConnectors/);
 });
