@@ -19,11 +19,11 @@ loadEnv({ path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../../ru
 import { createPrivateKeyX402EvmWallet } from "@compose-market/sdk";
 import { signAndStream, readGraphFacts } from "./util.js";
 
-const AGENT = "0xa7abfd271130c3ee5c8f8862a123f3697e75af0d";       // Hello, friend
+const AGENT = "0x4416A5e823aEd4115D3a4Ec90106Ac773dA21Fa6";       // Solanooo
 const USER_ADDRESS = "0x058271e764154c322f3d3ddc18af44f7d91b1c80"; // deployer
 const API_BASE = process.env.COMPOSE_API_URL || "https://api.compose.market";
-const FUJI_RPC = process.env.AVALANCHE_FUJI_RPC || "";
-const CHAIN_ID = 43113;
+const FUJI_RPC = process.env.ARC_TESTNET_RPC || "https://arc-testnet.g.alchemy.com/v2/o8G3swVZ3cdpMzHKD6HWDpvzaNCgLrmX";
+const CHAIN_ID = 5042002;
 const MAX_AMOUNT_WEI = "5000000";
 
 async function main(): Promise<void> {
