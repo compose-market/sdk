@@ -669,7 +669,7 @@ test("memory.context assembles pre-turn context through the agent-first memory e
     });
     try {
         const sdk = new ComposeSDK({
-            baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-jwt-abc",
