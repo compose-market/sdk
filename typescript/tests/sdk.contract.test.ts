@@ -816,7 +816,7 @@ test("memory item routes expose standalone search, get, update, and delete opera
     });
     try {
         const sdk = new ComposeSDK({
-            baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-jwt-abc",
