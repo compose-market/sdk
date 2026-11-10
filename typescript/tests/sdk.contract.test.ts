@@ -489,7 +489,7 @@ test("analytics.get uses only its explicit identity and omits the attached execu
     const server = await startMockServer((req, res) => {
         assert.equal(req.method, "GET");
         assert.equal(req.path, "/api/analytics/inference");
-        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers.authorization, "Bearer compose-jwt-abc");
         assert.equal(req.headers["x-session-user-address"], WALLET);
         assert.equal(req.headers["x-network-id"], undefined);
         assert.equal(req.query.has("network"), false);
