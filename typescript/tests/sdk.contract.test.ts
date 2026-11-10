@@ -728,7 +728,7 @@ test("memory.loop records post-turn memory with the single-loop endpoint", async
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
+        const sdk = new ComposeSDK({ runtimeUrl: server.baseUrl });
         const response = await sdk.memory.loop({
             step: "post_turn",
             agentWallet: "0xagent",
