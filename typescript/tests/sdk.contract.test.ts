@@ -892,7 +892,7 @@ test("memory jobs and evals expose maintenance and retrieval quality workflows",
         });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
+        const sdk = new ComposeSDK({ runtimeUrl: server.baseUrl });
 
         const evaluation = await sdk.memory.runEval({
             agentWallet: "0xagent",
