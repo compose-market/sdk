@@ -1071,6 +1071,7 @@ test("feedback.model submits model feedback with wallet, Compose Key, and SDK co
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-jwt-abc",
