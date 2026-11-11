@@ -999,7 +999,7 @@ test("memory product routes expose loop, pattern, archive, session, and schedule
         sendJson(res, 404, { error: { code: "not_found", message: `${req.method} ${req.path}` } });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
+        const sdk = new ComposeSDK({ runtimeUrl: server.baseUrl });
 
         const loops = await sdk.memory.listLoops();
         assert.equal(loops.loops[0].id, "agent_memory_loop");
