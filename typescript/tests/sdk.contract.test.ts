@@ -1793,9 +1793,10 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
         createdAt: "2026-01-01T00:00:00.000Z",
     };
 
-    const server = await startMockServer((req, res) => {
+    const agentsServer = await startMockServer((req, res) => {
         if (req.path === "/agents") {
             assert.equal(req.method, "GET");
+            assert.equal(req.query.get("network"), "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1");
             sendJson(res, 200, { agents: [agent], total: 1 });
             return;
         }
@@ -1814,6 +1815,10 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
             return;
         }
 
+        sendJson(res, 404, { error: `unexpected agents worker route ${req.path}` });
+    });
+
+    const runtimeServer = await startMockServer((req, res) => {
         if (req.path === "/workflows") {
             assert.equal(req.method, "GET");
             sendJson(res, 200, { workflows: [workflow], total: 1 });
@@ -1826,6 +1831,10 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
             return;
         }
 
+        sendJson(res, 404, { error: `unexpected runtime route ${req.path}` });
+    });
+
+    const apiServer = await startMockServer((req, res) => {
         assert.equal(req.path, "/api/agentverse/agents");
         assert.equal(req.method, "GET");
         assert.equal(req.query.get("search"), "compose");
@@ -1834,9 +1843,13 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
         sendJson(res, 200, { agents: [{ name: "agentverse" }], total: 1 });
     });
     try {
-        const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
+        const sdk = new ComposeSDK({
+            baseUrl: apiServer.baseUrl,
+            agentsUrl: agentsServer.baseUrl,
+            runtimeUrl: runtimeServer.baseUrl,
+        });
 
-        const agents = await sdk.directory.agents.list();
+        const agents = await sdk.directory.agents.list({ network: "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1" });
         assert.equal(agents.total, 1);
         assert.equal(agents.agents[0].name, "Research Agent");
 
@@ -1845,6 +1858,8 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
 
         const one = await sdk.directory.agents.get(WALLET);
         assert.equal(one.walletAddress, WALLET);
+
+        assert.equal(sdk.directory.agents.avatarUrl(WALLET), `${agentsServer.baseUrl}/agent/${WALLET}/avatar`);
 
         const workflows = await sdk.directory.workflows.list();
         assert.equal(workflows.total, 1);
@@ -1859,8 +1874,13 @@ test("directory wraps public agent, workflow, and Agentverse routes", async () =
             limit: 10,
         });
         assert.deepEqual(agentverse, { agents: [{ name: "agentverse" }], total: 1 });
+        assert.equal(agentsServer.calls.length, 3);
+        assert.equal(runtimeServer.calls.length, 2);
+        assert.equal(apiServer.calls.length, 1);
     } finally {
-        await server.close();
+        await agentsServer.close();
+        await runtimeServer.close();
+        await apiServer.close();
     }
 });
 
