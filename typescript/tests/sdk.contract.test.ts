@@ -1119,6 +1119,7 @@ test("feedback.submit retries transient 429 responses and preserves context", as
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             retry: { maxRetries: 1, initialDelayMs: 1, maxDelayMs: 1, jitter: false },
