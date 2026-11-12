@@ -1280,7 +1280,11 @@ test("models expose native provider coverage and rich catalog metadata", async (
                     modelType: { upstream: "chat" },
                     sourceMetadata: { catalog: "azure" },
                     params: { reasoning_effort: { type: "string" } },
-                    availableFrom: ["azure"],
+                    availableFrom: ["azure", "openai"],
+                    providerRoutes: [
+                        { provider: "azure", upstreamModelId: "gpt-5.5", pricing: { sections: [] } },
+                        { provider: "openai", upstreamModelId: "gpt-5.5", pricing: { sections: [] } },
+                    ],
                 },
                 {
                     modelId: "@cf/meta/llama-3.3-70b-instruct-fp8-fast",
@@ -1307,6 +1311,7 @@ test("models expose native provider coverage and rich catalog metadata", async (
         assert.deepEqual(result.data[0].modelType, { upstream: "chat" });
         assert.deepEqual(result.data[0].sourceMetadata, { catalog: "azure" });
         assert.deepEqual(result.data[0].params, { reasoning_effort: { type: "string" } });
+        assert.deepEqual(result.data[0].providerRoutes?.map((route) => route.provider), ["azure", "openai"]);
         assert.equal(result.data[1].modelId, "@cf/meta/llama-3.3-70b-instruct-fp8-fast");
         assert.equal(result.data[1].provider, "cloudflare");
     } finally {
