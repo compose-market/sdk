@@ -2191,6 +2191,425 @@ test("dispenser wraps public claim and status routes", async () => {
     }
 });
 
+test("permissions use API routes while connectors catalogs and broker use connectorsUrl and runtimeUrl", async () => {
+    const apiServer = await startMockServer((req, res) => {
+        const agentWallet = "0x0000000000000000000000000000000000000002";
+        if (req.path === "/permissions" && req.method === "GET") {
+            assert.equal(req.headers.authorization, "Bearer compose-direct");
+            assert.equal(req.headers["x-session-user-address"], WALLET);
+            assert.equal(req.headers["x-network-id"], "eip155:43113");
+            assert.equal(req.query.get("userAddress"), WALLET);
+            assert.equal(req.query.get("agentWallet"), agentWallet);
+            sendJson(res, 200, {
+                permissions: [
+                    {
+                        userAddress: WALLET,
+                        agentWallet,
+                        consentType: "filesystem",
+                        granted: true,
+                        grantedAt: 1,
+                    },
+                ],
+            });
+            return;
+        }
+
+        if (req.path === "/permissions" && req.method === "POST") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, agentWallet);
+            assert.equal(body.consentType, "clipboard");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        if (req.path === "/permissions" && req.method === "DELETE") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, agentWallet);
+            assert.equal(body.consentType, "clipboard");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        sendJson(res, 404, { error: `unexpected api route ${req.path}` });
+    });
+
+    const catalogServer = await startMockServer((req, res) => {
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.path.startsWith("/connectors"), false, `catalog path duplicated /connectors: ${req.path}`);
+
+        if (req.path === "/" && req.method === "GET") {
+            if (req.query.get("q") === "notion") {
+                assert.equal(req.query.get("origin"), "account,mcp");
+                assert.equal(req.query.get("limit"), "10");
+                sendJson(res, 200, {
+                    service: "connectors",
+                    ok: true,
+                    timestamp: "2026-11-11T00:00:00.000Z",
+                    query: "notion",
+                    total: 1,
+                    results: [{
+                        bindingId: "account:notion",
+                        registryId: "account:notion",
+                        slug: "notion",
+                        origin: "account",
+                        name: "Notion",
+                        description: "Workspace docs",
+                        category: "productivity",
+                        tags: ["productivity"],
+                        status: "credential_gated",
+                        playable: true,
+                        requiresCredentials: true,
+                        authMode: "oauth",
+                        noAuth: false,
+                        toolCount: 28,
+                        score: 0.96,
+                    }],
+                    mcps: { total: 0, offset: 0, limit: 0, servers: [] },
+                    accounts: { total: 1, offset: 0, limit: 1, toolkits: [{ slug: "notion", name: "Notion", authMode: "oauth" }] },
+                    onchain: { connectors: [] },
+                });
+                return;
+            }
+            assert.equal(req.query.get("limit"), "2");
+            sendJson(res, 200, {
+                service: "connectors",
+                ok: true,
+                timestamp: "2026-11-11T00:00:00.000Z",
+                mcps: { total: 1, offset: 0, limit: 2, servers: [{ slug: "com-jettyd", name: "Jettyd" }] },
+                accounts: { toolkits: [{ slug: "gmail", name: "Gmail" }], configured: true },
+                onchain: { connectors: [{ id: "coingecko", name: "CoinGecko", tools: [] }] },
+            });
+            return;
+        }
+
+        if (req.path === "/mcps" && req.method === "GET") {
+            assert.equal(req.query.get("limit"), "2");
+            sendJson(res, 200, { total: 1, offset: 0, limit: 2, servers: [{ slug: "com-jettyd", name: "Jettyd" }] });
+            return;
+        }
+
+        if (req.path === "/accounts" && req.method === "GET") {
+            if (req.query.get("q") === "gmail") {
+                assert.equal(req.query.get("authMode"), "oauth");
+                assert.equal(req.query.get("limit"), "10");
+                sendJson(res, 200, {
+                    configured: true,
+                    total: 1,
+                    offset: 0,
+                    limit: 10,
+                    counts: { oauth: 238, apiKey: 1351, noAuth: 34 },
+                    toolkits: [{ slug: "gmail", name: "Gmail", authMode: "oauth", toolsCount: 40 }],
+                });
+                return;
+            }
+            assert.equal(req.query.get("search"), "mail");
+            assert.equal(req.query.get("authMode"), "oauth");
+            assert.equal(req.query.get("offset"), "10");
+            assert.equal(req.query.get("limit"), "500");
+            sendJson(res, 200, {
+                configured: true,
+                total: 1623,
+                offset: 10,
+                limit: 500,
+                counts: { oauth: 238, apiKey: 1351, noAuth: 34 },
+                toolkits: [{ slug: "gmail", name: "Gmail", authMode: "oauth", toolsCount: 40 }],
+            });
+            return;
+        }
+
+        if (req.path === "/accounts/toolkits" && req.method === "GET") {
+            assert.equal(req.query.get("search"), "mail");
+            assert.equal(req.query.get("limit"), "2");
+            sendJson(res, 200, {
+                toolkits: [
+                    {
+                        slug: "gmail",
+                        name: "Gmail",
+                        logo: "",
+                        description: "Email",
+                        categories: ["productivity"],
+                        authSchemes: ["oauth2"],
+                        composioManagedSchemes: ["oauth2"],
+                    },
+                ],
+            });
+            return;
+        }
+
+        if (req.path === "/accounts/toolkits/gmail/actions" && req.method === "GET") {
+            assert.equal(req.query.get("limit"), "3");
+            sendJson(res, 200, {
+                toolkit: "gmail",
+                actions: [
+                    {
+                        slug: "GMAIL_SEND_EMAIL",
+                        name: "Send Email",
+                        description: "Send",
+                        toolkitSlug: "gmail",
+                        toolkitName: "Gmail",
+                        noAuth: false,
+                        scopes: ["gmail.send"],
+                        inputParameters: {},
+                    },
+                ],
+            });
+            return;
+        }
+
+        if (req.path === "/onchain" && req.method === "GET") {
+            sendJson(res, 200, { connectors: [{ id: "coingecko", name: "CoinGecko", tools: [] }] });
+            return;
+        }
+
+        sendJson(res, 404, { error: `unexpected catalog route ${req.path}` });
+    });
+
+    const runtimeServer = await startMockServer((req, res) => {
+        if (req.path === "/connectors/accounts/connect" && req.method === "POST") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.toolkit, "gmail");
+            sendJson(res, 200, {
+                redirectUrl: "https://connect.example/gmail",
+                userAddress: WALLET,
+                toolkit: "gmail",
+                connectedAccountId: "acct_1",
+            });
+            return;
+        }
+
+        if (req.path === "/connectors/accounts" && req.method === "GET") {
+            assert.equal(req.query.get("userAddress"), WALLET);
+            assert.equal(req.query.get("agentWallet"), null);
+            sendJson(res, 200, {
+                connections: [{ slug: "gmail", name: "gmail", connected: true, granted: true, connectedAccountId: "acct_1" }],
+            });
+            return;
+        }
+
+        if (req.path === "/connectors/accounts/status" && req.method === "GET") {
+            assert.equal(req.query.get("userAddress"), WALLET);
+            assert.equal(req.query.get("toolkit"), "gmail");
+            assert.equal(req.query.get("connectedAccountId"), "acct_1");
+            sendJson(res, 200, { slug: "gmail", connected: true, connectedAccountId: "acct_1" });
+            return;
+        }
+
+        if (req.path === "/connectors/accounts/grant" || req.path === "/connectors/accounts/revoke") {
+            assert.equal(req.method, "POST");
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.toolkit, "gmail");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        if (req.path === "/connectors/accounts/execute" && req.method === "POST") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.connectedAccountId, "acct_1");
+            assert.equal(body.action, "GMAIL_SEND_EMAIL");
+            assert.deepEqual(body.params, { to: "builder@example.com" });
+            sendJson(res, 200, { success: true, result: { sent: true } });
+            return;
+        }
+
+        if (req.path === "/connectors/accounts" && req.method === "DELETE") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.toolkit, "gmail");
+            assert.equal(body.connectedAccountId, "acct_1");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        if (req.path === "/connectors/gated" && req.method === "GET") {
+            assert.equal(req.query.get("userAddress"), WALLET);
+            assert.equal(req.query.get("agentWallet"), null);
+            sendJson(res, 200, {
+                connections: [{ slug: "com-jettyd", status: "active", varNames: ["JETTYD_API_KEY"] }],
+                grants: [{ userAddress: WALLET, slug: "com-jettyd", granted: true }],
+            });
+            return;
+        }
+
+        if (req.path === "/connectors/gated/connect" && req.method === "POST") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.slug, "com-jettyd");
+            assert.deepEqual(body.vars, { JETTYD_API_KEY: "jk_live" });
+            sendJson(res, 200, {
+                success: true,
+                connection: { slug: "com-jettyd", status: "active", varNames: ["JETTYD_API_KEY"] },
+            });
+            return;
+        }
+
+        if (req.path === "/connectors/gated/grant" || req.path === "/connectors/gated/revoke") {
+            assert.equal(req.method, "POST");
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.agentWallet, undefined);
+            assert.equal(body.slug, "com-jettyd");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        if (req.path === "/connectors/gated/disconnect" && req.method === "POST") {
+            const body = JSON.parse(req.body);
+            assert.equal(body.userAddress, WALLET);
+            assert.equal(body.slug, "com-jettyd");
+            sendJson(res, 200, { success: true });
+            return;
+        }
+
+        if (req.path === "/connectors/status" && req.method === "GET") {
+            assert.equal(req.query.get("userAddress"), WALLET);
+            assert.equal(req.query.get("agentWallet"), null);
+            sendJson(res, 200, {
+                userAddress: WALLET.toLowerCase(),
+                accounts: [{ slug: "gmail", connected: true, granted: true, connectedAccountId: "acct_1", status: "ACTIVE" }],
+                connectors: [{
+                    slug: "com-jettyd",
+                    name: "Jettyd",
+                    connected: true,
+                    allowed: true,
+                    status: "active",
+                    missingVars: [],
+                    actions: ["jettyd_search"],
+                }],
+            });
+            return;
+        }
+
+        if (req.path === `/agent/${OTHER_WALLET}/runs/run-1/connector`) {
+            assert.equal(req.method, "POST");
+            const body = JSON.parse(req.body);
+            assert.equal(body.requestId, "connector-request-1");
+            assert.equal(body.decision, "connected");
+            assert.equal(req.headers["x-session-user-address"], WALLET);
+            sendJson(res, 200, { requestId: "connector-request-1", slug: "com-jettyd", state: "connected" });
+            return;
+        }
+
+        sendJson(res, 404, { error: `unexpected runtime route ${req.path}` });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: apiServer.baseUrl,
+            connectorsUrl: catalogServer.baseUrl,
+            runtimeUrl: runtimeServer.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43113",
+            key: "compose-direct",
+        });
+        const agentWallet = "0x0000000000000000000000000000000000000002";
+
+        const permissions = await sdk.permissions.list({ agentWallet });
+        assert.equal(permissions.permissions[0].consentType, "filesystem");
+
+        const granted = await sdk.permissions.grant({ agentWallet, consentType: "clipboard" });
+        assert.equal(granted.success, true);
+
+        const revoked = await sdk.permissions.revoke({ agentWallet, consentType: "clipboard" });
+        assert.equal(revoked.success, true);
+
+        const unified = await sdk.connectors.all({ limit: 2 });
+        assert.equal(unified.ok, true);
+        assert.equal(unified.mcps.servers[0].slug, "com-jettyd");
+        assert.equal(unified.accounts.toolkits[0].slug, "gmail");
+        assert.equal(unified.onchain.connectors[0].id, "coingecko");
+
+        const unifiedSearch = await sdk.connectors.all({ q: "notion", origin: ["account", "mcp"], limit: 10 });
+        assert.equal(unifiedSearch.results?.[0]?.bindingId, "account:notion");
+        assert.equal(unifiedSearch.results?.[0]?.authMode, "oauth");
+
+        const mcps = await sdk.connectors.mcps.list({ limit: 2 });
+        assert.equal(mcps.servers[0].slug, "com-jettyd");
+
+        const accountsCatalog = await sdk.connectors.accounts.catalog({ search: "mail", authMode: "oauth", offset: 10, limit: 500 });
+        assert.equal(accountsCatalog.total, 1623);
+        assert.equal(accountsCatalog.counts?.oauth, 238);
+        assert.equal(accountsCatalog.toolkits[0].slug, "gmail");
+
+        const accountsSearch = await sdk.connectors.accounts.catalog({ q: "gmail", authMode: "oauth", limit: 10 });
+        assert.equal(accountsSearch.toolkits[0].slug, "gmail");
+        assert.equal(accountsSearch.counts?.oauth, 238);
+
+        const toolkits = await sdk.connectors.accounts.toolkits.list({ search: "mail", limit: 2 });
+        assert.equal(toolkits.toolkits[0].slug, "gmail");
+
+        const actions = await sdk.connectors.accounts.toolkits.actions("gmail", { limit: 3 });
+        assert.equal(actions.actions[0].slug, "GMAIL_SEND_EMAIL");
+
+        const onchain = await sdk.connectors.onchain.list();
+        assert.equal(onchain.connectors[0].id, "coingecko");
+
+        const connect = await sdk.connectors.accounts.connect({ toolkit: "gmail" });
+        assert.equal(connect.redirectUrl, "https://connect.example/gmail");
+        assert.equal(connect.connectedAccountId, "acct_1");
+
+        const connections = await sdk.connectors.accounts.list();
+        assert.equal(connections.connections[0].connectedAccountId, "acct_1");
+
+        const accountStatus = await sdk.connectors.accounts.status({ toolkit: "gmail", connectedAccountId: "acct_1" });
+        assert.equal(accountStatus.connected, true);
+
+        assert.equal((await sdk.connectors.accounts.grant({ toolkit: "gmail" })).success, true);
+        assert.equal((await sdk.connectors.accounts.revoke({ toolkit: "gmail" })).success, true);
+
+        const executed = await sdk.connectors.accounts.execute({
+            toolkit: "gmail",
+            connectedAccountId: "acct_1",
+            action: "GMAIL_SEND_EMAIL",
+            params: { to: "builder@example.com" },
+        });
+        assert.deepEqual(executed.result, { sent: true });
+
+        assert.equal((await sdk.connectors.accounts.disconnect({ toolkit: "gmail", connectedAccountId: "acct_1" })).success, true);
+
+        const gatedList = await sdk.connectors.gated.list();
+        assert.equal(gatedList.connections[0].slug, "com-jettyd");
+
+        const gatedConnect = await sdk.connectors.gated.connect({
+            slug: "com-jettyd",
+            vars: { JETTYD_API_KEY: "jk_live" },
+        });
+        assert.equal(gatedConnect.success, true);
+        assert.equal(gatedConnect.connection.varNames[0], "JETTYD_API_KEY");
+
+        assert.equal((await sdk.connectors.gated.grant({ slug: "com-jettyd" })).success, true);
+        assert.equal((await sdk.connectors.gated.revoke({ slug: "com-jettyd" })).success, true);
+
+        const status = await sdk.connectors.status();
+        assert.equal(status.connectors[0].connected, true);
+        assert.equal(status.connectors[0].allowed, true);
+        assert.deepEqual(status.connectors[0].actions, ["jettyd_search"]);
+
+        const decided = await sdk.agent.decideConnector({
+            agentWallet: OTHER_WALLET,
+            runId: "run-1",
+            requestId: "connector-request-1",
+            decision: "connected",
+        });
+        assert.equal(decided.state, "connected");
+
+        assert.equal((await sdk.connectors.gated.disconnect({ slug: "com-jettyd" })).success, true);
+    } finally {
+        await apiServer.close();
+        await catalogServer.close();
+        await runtimeServer.close();
+    }
+});
+
 test("dispenser and settlement wrap public claim and status routes", async () => {
     const server = await startMockServer((req, res) => {
         if (req.path === "/api/dispenser/claim") {
