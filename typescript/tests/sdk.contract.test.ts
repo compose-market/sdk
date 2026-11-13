@@ -2110,6 +2110,87 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
     }
 });
 
+test("dispenser wraps public claim and status routes", async () => {
+    const server = await startMockServer((req, res) => {
+        if (req.path === "/api/dispenser/claim") {
+            assert.equal(req.method, "POST");
+            const body = JSON.parse(req.body);
+            assert.deepEqual(body, { address: WALLET, network: "eip155:43113" });
+            sendJson(res, 200, {
+                success: true,
+                txHash: "0xclaim",
+                amount: "1000000",
+                amountFormatted: "$1.00 USDC",
+                network: "eip155:43113",
+                chainName: "Avalanche Fuji",
+            });
+            return;
+        }
+
+        if (req.path === "/api/dispenser/status") {
+            assert.equal(req.method, "GET");
+            sendJson(res, 200, {
+                dispensers: [
+                    {
+                        network: "eip155:43113",
+                        chainName: "Avalanche Fuji",
+                        available: true,
+                        remainingClaims: 999,
+                        maxClaims: 1000,
+                        totalClaims: 1,
+                        dispenserBalance: "999000000",
+                        dispenserBalanceFormatted: "999 USDC",
+                        claimAmount: "1000000",
+                        claimAmountFormatted: "1 USDC",
+                        dispenserAddress: "0x000000000000000000000000000000000000d15c",
+                    },
+                ],
+                claimAmount: 1000000,
+                claimAmountFormatted: "$1.00 USDC",
+                maxClaims: 1000,
+            });
+            return;
+        }
+
+        if (req.path === "/api/dispenser/status/eip155%3A43113") {
+            assert.equal(req.method, "GET");
+            sendJson(res, 200, { available: true, status: { network: "eip155:43113", chainName: "Avalanche Fuji" } });
+            return;
+        }
+
+        if (req.path === `/api/dispenser/check/${WALLET}`) {
+            assert.equal(req.method, "GET");
+            sendJson(res, 200, { address: WALLET, hasClaimed: false });
+            return;
+        }
+
+        sendJson(res, 404, { error: "unexpected path" });
+    });
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43113",
+            key: "compose-dispenser",
+        });
+
+        const claim = await sdk.dispenser.claim();
+        assert.equal(claim.txHash, "0xclaim");
+
+        const status = await sdk.dispenser.status();
+        assert.equal(status.dispensers[0].available, true);
+
+        const chainStatus = await sdk.dispenser.status("eip155:43113");
+        assert.equal(chainStatus.available, true);
+
+        const check = await sdk.dispenser.check();
+        assert.equal(check.hasClaimed, false);
+    } finally {
+        await server.close();
+    }
+});
+
 test("dispenser and settlement wrap public claim and status routes", async () => {
     const server = await startMockServer((req, res) => {
         if (req.path === "/api/dispenser/claim") {
