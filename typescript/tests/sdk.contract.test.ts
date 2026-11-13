@@ -2051,6 +2051,7 @@ test("local wraps link, deployment, peer, and storage-control routes", async () 
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-local",
