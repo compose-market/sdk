@@ -3000,6 +3000,104 @@ test("channels helpers use direct routes without Compose payment/session headers
     }
 });
 
+test("notifications helpers use direct routes without Compose payment/session headers", async () => {
+    const seen: MockRequest[] = [];
+    const server = await startMockServer((req, res) => {
+        seen.push(req);
+        assert.equal(req.headers.authorization, undefined);
+        assert.equal(req.headers["x-session-user-address"], undefined);
+        assert.equal(req.headers["x-network-id"], undefined);
+        assert.equal(req.headers["x-run-id"], undefined);
+        assert.equal(req.headers["payment-signature"], undefined);
+        assert.equal(req.headers["x-payment-test"], undefined);
+        assert.equal(req.headers["x-custom"], "ok");
+
+        if (req.path === "/channels/notifications" && req.method === "GET") {
+            assert.equal(req.query.get("userAddress"), WALLET);
+            sendJson(res, 200, {
+                services: [
+                    { service: "alerts", kind: "poller", label: "Crypto Alerts", description: "Signals.", poller: true },
+                    { service: "assistant", kind: "bridge", label: "AI Trading Assistant", description: "Markets.", command: "/assistant", poller: false },
+                ],
+                subscriptions: [
+                    {
+                        userAddress: req.query.get("userAddress") ?? "",
+                        service: "alerts",
+                        kind: "poller",
+                        enabled: true,
+                        channels: ["telegram"],
+                        frequencyHours: 12,
+                        createdAt: 1,
+                        updatedAt: 2,
+                    },
+                ],
+                channels: [{ channel: "telegram", connected: true, routes: [] }],
+            });
+            return;
+        }
+
+        assert.equal(req.path, "/channels/notifications");
+        assert.equal(req.method, "POST");
+        const body = JSON.parse(req.body);
+        assert.equal(body.userAddress, WALLET);
+        assert.equal(body.service, "alerts");
+        assert.equal(body.enabled, true);
+        assert.deepEqual(body.channels, ["telegram"]);
+        assert.equal(body.frequencyHours, 12);
+        assert.deepEqual(body.filters, { sentiment: ["bullish"] });
+        sendJson(res, 200, {
+            subscription: {
+                userAddress: body.userAddress,
+                service: body.service,
+                kind: "poller",
+                enabled: true,
+                channels: ["telegram"],
+                frequencyHours: 12,
+                filters: body.filters,
+                createdAt: 1,
+                updatedAt: 2,
+            },
+        });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: "https://api.example.test",
+            channelsUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43113",
+            key: "compose-notifications",
+            defaultHeaders: {
+                Authorization: "Bearer default",
+                "x-session-user-address": WALLET,
+                "x-network-id": "eip155:43113",
+                "x-run-id": "run_default",
+                "PAYMENT-SIGNATURE": "signed",
+                "x-payment-test": "bad",
+                "x-custom": "ok",
+            },
+        });
+        const listed = await sdk.notifications.list({});
+        assert.equal(listed.subscriptions.length, 1);
+        assert.equal(listed.subscriptions[0]?.service, "alerts");
+        assert.equal(listed.services[0]?.service, "alerts");
+        assert.equal(listed.channels[0]?.channel, "telegram");
+        const saved = await sdk.notifications.save({
+            service: "alerts",
+            enabled: true,
+            channels: ["telegram"],
+            frequencyHours: 12,
+            filters: { sentiment: ["bullish"] },
+        });
+        assert.equal(saved.subscription.service, "alerts");
+        assert.equal(saved.subscription.frequencyHours, 12);
+        assert.deepEqual(saved.subscription.filters, { sentiment: ["bullish"] });
+        assert.equal(seen.length, 2);
+    } finally {
+        await server.close();
+    }
+});
+
 // ---------------------------------------------------------------------------
 // x402 facilitator
 // ---------------------------------------------------------------------------
