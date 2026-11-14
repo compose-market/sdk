@@ -3199,6 +3199,38 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
     }
 });
 
+test("generated x402 schemas accept production batch-settlement chain and intent responses", async () => {
+    const [{ FacilitatorChainsResponse$inboundSchema }, { PaymentSettleResponse$inboundSchema }] = await Promise.all([
+        import("../generated/x402/src/models/facilitator-chains-response.ts"),
+        import("../generated/x402/src/models/payment-settle-response.ts"),
+    ]);
+    const chains = FacilitatorChainsResponse$inboundSchema.parse({
+        chains: [{
+            network: "eip155:5042002",
+            name: "Arc Testnet",
+            namespace: "eip155",
+            isTestnet: true,
+            explorer: "https://testnet.arcscan.app",
+            rpcUrl: "https://rpc.testnet.arc.network",
+            assetAddress: "0x1111111111111111111111111111111111111111",
+            schemes: ["exact", "upto", "batch-settlement"],
+            asset: "USDC",
+            decimals: 6,
+        }],
+    });
+    const settlement = PaymentSettleResponse$inboundSchema.parse({
+        paymentIntentId: "pi_1",
+        network: "eip155:5042002",
+        maxAmountWei: "1000000",
+        finalAmountWei: "1234",
+        status: "queued",
+    });
+
+    assert.equal(chains.chains[0].schemes[2], "batch-settlement");
+    assert.equal(settlement.finalAmountWei, "1234");
+    assert.equal(settlement.status, "queued");
+});
+
 test("x402 PAYMENT-REQUIRED header decoders round-trip", () => {
     const sdk = new ComposeSDK({ baseUrl: "http://unused" });
     const original = {
