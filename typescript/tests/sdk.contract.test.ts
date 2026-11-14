@@ -3098,6 +3098,45 @@ test("notifications helpers use direct routes without Compose payment/session he
     }
 });
 
+test("notifications link pairs channels on the userAddress identity only", async () => {
+    const seen: MockRequest[] = [];
+    const server = await startMockServer((req, res) => {
+        seen.push(req);
+        assert.equal(req.headers.authorization, undefined);
+
+        assert.equal(req.path, "/channels/notifications/telegram/link");
+        assert.equal(req.method, "POST");
+        const body = JSON.parse(req.body);
+        assert.deepEqual(body, { userAddress: WALLET });
+        sendJson(res, 200, {
+            code: "pair-code",
+            channel: "telegram",
+            userAddress: body.userAddress,
+            createdAt: 1,
+            expiresAt: 2,
+            url: "https://t.me/notify_bot?start=pair-code",
+            action: { type: "redirect", label: "Open Telegram", url: "https://t.me/notify_bot?start=pair-code" },
+        });
+    });
+
+    try {
+        const sdk = new ComposeSDK({
+            baseUrl: "https://api.example.test",
+            channelsUrl: server.baseUrl,
+            userAddress: WALLET,
+            network: "eip155:43113",
+        });
+        const link = await sdk.notifications.link("telegram", {});
+        assert.equal(link.code, "pair-code");
+        assert.equal(link.channel, "telegram");
+        assert.equal(link.url, "https://t.me/notify_bot?start=pair-code");
+        assert.equal(link.action?.type, "redirect");
+        assert.equal(seen.length, 1);
+    } finally {
+        await server.close();
+    }
+});
+
 // ---------------------------------------------------------------------------
 // x402 facilitator
 // ---------------------------------------------------------------------------
