@@ -3171,28 +3171,29 @@ test("x402.facilitator.chains returns chain + USDC metadata", async () => {
             chains: [
                 {
                     network: "eip155:43114",
-                    name: "Avalanche C-Chain",
+                    namespace: "eip155",
+                    name: "Avalanche",
                     shortName: "Avalanche",
                     isTestnet: false,
                     explorer: "https://avascan.info",
                     explorerQuery: "view=compact",
-                    usdcAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
-                    schemes: ["exact", "upto"],
+                    rpcUrl: "https://api.avax.network/ext/bc/C/rpc",
+                    assetAddress: "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E",
+                    schemes: ["exact", "upto", "batch-settlement"],
                     asset: "USDC",
                     decimals: 6,
                 },
             ],
-            defaultNetwork: "eip155:43114",
         });
     });
     try {
         const sdk = new ComposeSDK({ baseUrl: server.baseUrl });
         const chains = await sdk.x402.facilitator.chains();
-        assert.equal(chains.defaultNetwork, "eip155:43114");
         assert.equal(chains.chains[0].network, "eip155:43114");
         assert.equal(chains.chains[0].decimals, 6);
         assert.equal(chains.chains[0].explorerQuery, "view=compact");
-        assert.deepEqual([...chains.chains[0].schemes], ["exact", "upto"]);
+        assert.equal(chains.chains[0].assetAddress, "0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E");
+        assert.deepEqual([...chains.chains[0].schemes], ["exact", "upto", "batch-settlement"]);
     } finally {
         await server.close();
     }
