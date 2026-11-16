@@ -3441,6 +3441,7 @@ test("inference auto-negotiates raw x402 when no Compose Key is present", async 
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             x402Signer: (challenge) => {
