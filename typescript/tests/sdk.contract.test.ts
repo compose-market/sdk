@@ -3347,6 +3347,7 @@ test("x402.payments wraps prepare, settle, abort, and model metering routes", as
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-jwt-payments",
