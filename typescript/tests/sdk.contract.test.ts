@@ -3503,6 +3503,7 @@ test("sdk.fetch and sdk.x402.fetch negotiate x402 v2 PAYMENT-REQUIRED challenges
     try {
         const sdk = new ComposeSDK({
             baseUrl: server.baseUrl,
+            runtimeUrl: server.baseUrl,
             userAddress: WALLET,
             network: "eip155:43113",
             key: "compose-jwt-should-be-suppressed-on-x402-retry",
