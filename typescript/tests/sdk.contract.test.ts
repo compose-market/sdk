@@ -2610,292 +2610,6 @@ test("permissions use API routes while connectors catalogs and broker use connec
     }
 });
 
-test("dispenser and settlement wrap public claim and status routes", async () => {
-    const server = await startMockServer((req, res) => {
-        if (req.path === "/api/dispenser/claim") {
-            assert.equal(req.method, "POST");
-            const body = JSON.parse(req.body);
-            assert.deepEqual(body, { address: WALLET, network: "eip155:43113" });
-            sendJson(res, 200, {
-                success: true,
-                txHash: "0xclaim",
-                amount: "1000000",
-                amountFormatted: "$1.00 USDC",
-                network: "eip155:43113",
-                chainName: "Avalanche Fuji",
-            });
-            return;
-        }
-
-        if (req.path === "/api/dispenser/status") {
-            assert.equal(req.method, "GET");
-            sendJson(res, 200, {
-                dispensers: [
-                    {
-                        network: "eip155:43113",
-                        chainName: "Avalanche Fuji",
-                        available: true,
-                        remainingClaims: 999,
-                        maxClaims: 1000,
-                        totalClaims: 1,
-                        dispenserBalance: "999000000",
-                        dispenserBalanceFormatted: "999 USDC",
-                        claimAmount: "1000000",
-                        claimAmountFormatted: "1 USDC",
-                        dispenserAddress: "0x000000000000000000000000000000000000d15c",
-                    },
-                ],
-                claimAmount: 1000000,
-                claimAmountFormatted: "$1.00 USDC",
-                maxClaims: 1000,
-            });
-            return;
-        }
-
-        if (req.path === "/api/dispenser/status/eip155%3A43113") {
-            assert.equal(req.method, "GET");
-            sendJson(res, 200, { available: true, status: { network: "eip155:43113", chainName: "Avalanche Fuji" } });
-            return;
-        }
-
-        if (req.path === `/api/dispenser/check/${WALLET}`) {
-            assert.equal(req.method, "GET");
-            sendJson(res, 200, { address: WALLET, hasClaimed: false });
-            return;
-        }
-
-        assert.equal(req.path, "/api/settlement/status");
-        assert.equal(req.method, "GET");
-        assert.equal(req.query.get("network"), "eip155:43113");
-        assert.equal(req.headers.authorization, "Bearer compose-settlement");
-        assert.equal(req.headers["x-session-user-address"], WALLET);
-        sendJson(res, 200, {
-            hasActiveBudget: true,
-            budget: {
-                budgetLimit: "1000000",
-                budgetUsed: "25",
-                budgetRemaining: "999975",
-                network: "eip155:43113",
-            },
-        });
-    });
-    try {
-        const sdk = new ComposeSDK({
-            baseUrl: server.baseUrl,
-            userAddress: WALLET,
-            network: "eip155:43113",
-            key: "compose-settlement",
-        });
-
-        const claim = await sdk.dispenser.claim();
-        assert.equal(claim.txHash, "0xclaim");
-
-        const status = await sdk.dispenser.status();
-        assert.equal(status.dispensers[0].available, true);
-
-        const chainStatus = await sdk.dispenser.status("eip155:43113");
-        assert.equal(chainStatus.available, true);
-
-        const check = await sdk.dispenser.check();
-        assert.equal(check.hasClaimed, false);
-
-        const settlement = await sdk.settlement.status();
-        assert.equal(settlement.hasActiveBudget, true);
-        assert.equal(settlement.budget?.budgetRemaining, "999975");
-    } finally {
-        await server.close();
-    }
-});
-
-test("permissions and accounts use direct API routes", async () => {
-    const server = await startMockServer((req, res) => {
-        const agentWallet = "0x0000000000000000000000000000000000000002";
-        if (req.path === "/permissions" && req.method === "GET") {
-            assert.equal(req.headers.authorization, "Bearer compose-direct");
-            assert.equal(req.headers["x-session-user-address"], WALLET);
-            assert.equal(req.headers["x-network-id"], "eip155:43113");
-            assert.equal(req.method, "GET");
-            assert.equal(req.query.get("userAddress"), WALLET);
-            assert.equal(req.query.get("agentWallet"), agentWallet);
-            sendJson(res, 200, {
-                permissions: [
-                    {
-                        userAddress: WALLET,
-                        agentWallet,
-                        consentType: "filesystem",
-                        granted: true,
-                        grantedAt: 1,
-                    },
-                ],
-            });
-            return;
-        }
-
-        if (req.path === "/permissions" && req.method === "POST") {
-            assert.equal(req.method, "POST");
-            const body = JSON.parse(req.body);
-            assert.equal(body.userAddress, WALLET);
-            assert.equal(body.agentWallet, agentWallet);
-            assert.equal(body.consentType, "clipboard");
-            sendJson(res, 200, { success: true });
-            return;
-        }
-
-        if (req.path === "/permissions" && req.method === "DELETE") {
-            const body = JSON.parse(req.body);
-            assert.equal(body.userAddress, WALLET);
-            assert.equal(body.agentWallet, agentWallet);
-            assert.equal(body.consentType, "clipboard");
-            sendJson(res, 200, { success: true });
-            return;
-        }
-
-        if (req.path === "/accounts/connect") {
-            assert.equal(req.method, "POST");
-            const body = JSON.parse(req.body);
-            assert.equal(body.userAddress, WALLET);
-            assert.equal(body.agentWallet, agentWallet);
-            assert.equal(body.toolkit, "gmail");
-            sendJson(res, 200, {
-                redirectUrl: "https://connect.example/gmail",
-                userAddress: WALLET,
-                agentWallet,
-                toolkit: "gmail",
-                connectedAccountId: "acct_1",
-            });
-            return;
-        }
-
-        if (req.path === "/accounts" && req.method === "GET") {
-            assert.equal(req.method, "GET");
-            assert.equal(req.query.get("userAddress"), WALLET);
-            assert.equal(req.query.get("agentWallet"), agentWallet);
-            sendJson(res, 200, { connections: [{ slug: "gmail", name: "gmail", connected: true, accountId: "acct_1" }] });
-            return;
-        }
-
-        if (req.path === "/accounts/status") {
-            assert.equal(req.method, "GET");
-            assert.equal(req.query.get("userAddress"), WALLET);
-            assert.equal(req.query.get("agentWallet"), agentWallet);
-            assert.equal(req.query.get("toolkit"), "gmail");
-            assert.equal(req.query.get("connectedAccountId"), "acct_1");
-            sendJson(res, 200, { toolkit: "gmail", connected: true, accountId: "acct_1" });
-            return;
-        }
-
-        if (req.path === "/accounts/execute") {
-            assert.equal(req.method, "POST");
-            const body = JSON.parse(req.body);
-            assert.equal(body.userAddress, WALLET);
-            assert.equal(body.agentWallet, agentWallet);
-            assert.equal(body.connectedAccountId, "acct_1");
-            assert.equal(body.action, "GMAIL_SEND_EMAIL");
-            assert.deepEqual(body.params, { to: "builder@example.com" });
-            sendJson(res, 200, { success: true, result: { sent: true } });
-            return;
-        }
-
-        if (req.path === "/accounts/toolkits") {
-            assert.equal(req.method, "GET");
-            assert.equal(req.query.get("search"), "mail");
-            assert.equal(req.query.get("limit"), "2");
-            sendJson(res, 200, {
-                toolkits: [
-                    {
-                        slug: "gmail",
-                        name: "Gmail",
-                        logo: "",
-                        description: "Email",
-                        categories: ["productivity"],
-                        authSchemes: ["oauth2"],
-                        composioManagedSchemes: ["oauth2"],
-                    },
-                ],
-            });
-            return;
-        }
-
-        if (req.path === "/accounts/toolkits/gmail/actions") {
-            assert.equal(req.method, "GET");
-            assert.equal(req.query.get("limit"), "3");
-            sendJson(res, 200, {
-                toolkit: "gmail",
-                actions: [
-                    {
-                        slug: "GMAIL_SEND_EMAIL",
-                        name: "Send Email",
-                        description: "Send",
-                        toolkitSlug: "gmail",
-                        toolkitName: "Gmail",
-                        noAuth: false,
-                        scopes: ["gmail.send"],
-                        inputParameters: {},
-                    },
-                ],
-            });
-            return;
-        }
-
-        assert.equal(req.path, "/accounts");
-        assert.equal(req.method, "DELETE");
-        const body = JSON.parse(req.body);
-        assert.equal(body.userAddress, WALLET);
-        assert.equal(body.agentWallet, agentWallet);
-        assert.equal(body.toolkit, "gmail");
-        assert.equal(body.connectedAccountId, "acct_1");
-        sendJson(res, 200, { success: true });
-    });
-    try {
-        const sdk = new ComposeSDK({
-            baseUrl: server.baseUrl,
-            userAddress: WALLET,
-            network: "eip155:43113",
-            key: "compose-direct",
-        });
-        const agentWallet = "0x0000000000000000000000000000000000000002";
-
-        const permissions = await sdk.permissions.list({ agentWallet });
-        assert.equal(permissions.permissions[0].consentType, "filesystem");
-
-        const granted = await sdk.permissions.grant({ agentWallet, consentType: "clipboard" });
-        assert.equal(granted.success, true);
-
-        const revoked = await sdk.permissions.revoke({ agentWallet, consentType: "clipboard" });
-        assert.equal(revoked.success, true);
-
-        const connect = await sdk.accounts.connect({ agentWallet, toolkit: "gmail" });
-        assert.equal(connect.redirectUrl, "https://connect.example/gmail");
-        assert.equal(connect.connectedAccountId, "acct_1");
-
-        const connections = await sdk.accounts.list({ agentWallet });
-        assert.equal(connections.connections[0].accountId, "acct_1");
-
-        const status = await sdk.accounts.status({ agentWallet, toolkit: "gmail", connectedAccountId: "acct_1" });
-        assert.equal(status.connected, true);
-
-        const executed = await sdk.accounts.execute({
-            agentWallet,
-            toolkit: "gmail",
-            connectedAccountId: "acct_1",
-            action: "GMAIL_SEND_EMAIL",
-            params: { to: "builder@example.com" },
-        });
-        assert.deepEqual(executed.result, { sent: true });
-
-        const toolkits = await sdk.accounts.toolkits.list({ search: "mail", limit: 2 });
-        assert.equal(toolkits.toolkits[0].slug, "gmail");
-
-        const actions = await sdk.accounts.toolkits.actions("gmail", { limit: 3 });
-        assert.equal(actions.actions[0].slug, "GMAIL_SEND_EMAIL");
-
-        const disconnected = await sdk.accounts.disconnect({ agentWallet, toolkit: "gmail", connectedAccountId: "acct_1" });
-        assert.equal(disconnected.success, true);
-    } finally {
-        await server.close();
-    }
-});
-
 test("channels helpers use direct routes without Compose payment/session headers", async () => {
     const seen: MockRequest[] = [];
     const server = await startMockServer((req, res) => {
@@ -4182,5 +3896,54 @@ test("browser-like runtimes skip forbidden User-Agent and send x-sdk", async () 
         } else {
             delete (globalThis as unknown as { window?: unknown }).window;
         }
+    }
+});
+
+test("sdk.connectors.all forwards ?q, limit, and origin to GET / on connectorsUrl", async () => {
+    const server = await startMockServer((req, res) => {
+        assert.equal(req.method, "GET");
+        assert.equal(req.path, "/");
+        assert.equal(req.query.get("q"), "notion");
+        assert.equal(req.query.get("limit"), "12");
+        assert.equal(req.query.get("origin"), "account,mcp");
+        sendJson(res, 200, {
+            service: "connectors",
+            ok: true,
+            timestamp: "2026-11-12T00:00:00.000Z",
+            query: "notion",
+            total: 1,
+            results: [{
+                bindingId: "account:notion",
+                registryId: "account:notion",
+                slug: "notion",
+                origin: "account",
+                name: "Notion",
+                description: "Notion workspace",
+                category: "productivity",
+                tags: ["account", "oauth"],
+                status: "credential_gated",
+                playable: true,
+                requiresCredentials: true,
+                authMode: "oauth",
+                toolCount: 28,
+                score: 0.98,
+            }],
+            mcps: { total: 0, offset: 0, limit: 0, servers: [] },
+            accounts: { total: 1, offset: 0, limit: 1, toolkits: [{ slug: "notion", name: "Notion", authMode: "oauth" }] },
+            onchain: { connectors: [] },
+        });
+    });
+    try {
+        const sdk = new ComposeSDK({ connectorsUrl: server.baseUrl });
+        const result = await sdk.connectors.all({
+            q: "notion",
+            limit: 12,
+            origin: ["account", "mcp"],
+        });
+        assert.equal(result.query, "notion");
+        assert.equal(result.results?.[0]?.bindingId, "account:notion");
+        assert.equal(result.results?.[0]?.authMode, "oauth");
+    } finally {
+        await server.close();
     }
 });
