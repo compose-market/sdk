@@ -3585,6 +3585,49 @@ test("createX402EvmSigner creates a real v2 upto payment payload", async () => {
     assert.equal(payload.resource?.url, "https://api.compose.market/agent/0xabc/stream");
 });
 
+test("createX402EvmSigner honors custom spendControls when provided", async () => {
+    const signer = createX402EvmSigner({
+        address: WALLET as `0x${string}`,
+        signTypedData: async () => `0x${"11".repeat(65)}` as `0x${string}`,
+    }, {
+        schemes: ["upto"],
+        spendControls: {
+            allowedAssets: [
+                { network: "eip155:43113", asset: "0x5425890298aed601595a70AB815c96711a31Bc65" },
+            ],
+        },
+    });
+
+    const payload = await signer({
+        paymentRequired: {
+            x402Version: 2,
+            resource: { url: "https://api.compose.market/agent/0xabc/stream" },
+            accepts: [{
+                scheme: "upto",
+                network: "eip155:43113",
+                amount: "1000000",
+                asset: "0x5425890298aed601595a70AB815c96711a31Bc65",
+                payTo: "0x0000000000000000000000000000000000000402",
+                maxTimeoutSeconds: 300,
+                extra: {
+                    assetTransferMethod: "permit2",
+                    facilitatorAddress: "0x0000000000000000000000000000000000000402",
+                },
+            }],
+        },
+        paymentRequiredHeader: null,
+        method: "POST",
+        path: "/agent/0xabc/stream",
+        url: "https://api.compose.market/agent/0xabc/stream",
+        userAddress: WALLET,
+        network: "eip155:43113",
+        maxAmountWei: "1000000",
+    });
+
+    assert.equal(typeof payload, "object");
+    assert.equal(payload.accepted.amount, "1000000");
+});
+
 test("createPrivateKeyX402EvmWallet derives address and signer for SDK-only x402 flows", () => {
     const wallet = createPrivateKeyX402EvmWallet({
         privateKey: "0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
