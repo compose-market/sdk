@@ -429,6 +429,7 @@ test("sdk.fetch is a drop-in fetch that injects auth headers and fires the event
     try {
         const sdk = new ComposeSDK({
             baseUrl: `http://127.0.0.1:${port}`,
+            runtimeUrl: `http://127.0.0.1:${port}`,
             userAddress: WALLET,
             network: "eip155:43114",
             key: "compose-jwt-xyz",
