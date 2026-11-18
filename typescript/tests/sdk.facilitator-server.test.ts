@@ -62,3 +62,35 @@ test("buildPaymentRequired calculates seller amount + 1% platform fee correctly 
         /network is required/i,
     );
 });
+
+test("buildPaymentRequired handles metered line items and attaches metering extension cleanly", async () => {
+    const { paymentRequired } = await buildPaymentRequired(
+        {
+            payTo: "0x2222222222222222222222222222222222222222",
+            pricing: {
+                meter: {
+                    subject: "custom-job-compute",
+                    lineItems: [
+                        { key: "compute-seconds", unit: "second", quantity: 10, unitPriceUsd: 0.01 }, // $0.10
+                        { key: "output-mb", unit: "megabyte", quantity: 5, unitPriceUsd: 0.02 },       // $0.10
+                    ],
+                },
+            },
+            network: "eip155:10", // Optimism
+            extensions: {
+                customFeature: "enabled",
+            },
+        },
+        { resource: "/jobs/compute" },
+    );
+
+    const requirement = paymentRequired.accepts[0];
+    // Total seller = $0.20 = 200,000 units. 1% platform fee = 2,000. Total = 202,000.
+    assert.equal(requirement.amount, "202000");
+    assert.equal(requirement.extra?.customFeature, "enabled");
+
+    // Clean metering extension: NO "compose-" prefix, NO "-v1" versioning suffix
+    assert.ok(requirement.extra?.metering);
+    assert.equal((requirement.extra?.metering as any).subject, "custom-job-compute");
+    assert.equal((requirement.extra?.metering as any).lineItems.length, 2);
+});
