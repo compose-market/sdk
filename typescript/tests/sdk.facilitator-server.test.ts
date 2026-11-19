@@ -174,3 +174,107 @@ test("createX402Middleware rejects malformed payment signature with 400", async 
     assert.equal(statusCode, 400);
     assert.equal(jsonBody.error.code, "invalid_payment_signature");
 });
+
+test("createX402Middleware verifies, settles, attaches context, and calls next()", async () => {
+    // Mock global fetch to simulate facilitator /verify and /settle
+    const originalFetch = globalThis.fetch;
+    const fetchCalls: Array<{ url: string; body: any }> = [];
+
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        const body = init?.body ? JSON.parse(String(init.body)) : null;
+        fetchCalls.push({ url, body });
+
+        if (url.endsWith("/verify")) {
+            const verifyRes: VerifyResponse = {
+                isValid: true,
+                payer: "0xBuyerWalletAddress111111111111111111111111",
+            };
+            return new Response(JSON.stringify(verifyRes), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/settle")) {
+            const settleRes: SettleResponse = {
+                success: true,
+                payer: "0xBuyerWalletAddress111111111111111111111111",
+                network: "eip155:8453",
+                amount: "10100",
+                transaction: "0xTxHashSettled123456789",
+            };
+            return new Response(JSON.stringify(settleRes), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response("Not found", { status: 404 });
+    };
+
+    try {
+        const middleware = createX402Middleware({
+            payTo: "0xSellerWalletAddress222222222222222222222222",
+            pricing: { amountUsd: 0.01 },
+            facilitatorUrl: "https://mock-facilitator.internal",
+        });
+
+        const fakePayload: PaymentPayload = {
+            x402Version: 2,
+            accepted: {
+                scheme: "exact",
+                network: "eip155:8453",
+                amount: "10100",
+                asset: "USDC",
+                payTo: "0xSellerWalletAddress222222222222222222222222",
+                maxTimeoutSeconds: 300,
+            },
+            payload: {
+                signature: "0xValidSignatureBytesHere",
+            },
+        };
+
+        const headers: Record<string, string> = {};
+        const mockReq: any = {
+            headers: {
+                "payment-signature": base64UrlEncode(JSON.stringify(fakePayload)),
+            },
+            url: "/api/protected",
+        };
+        const mockRes = {
+            status() { return this; },
+            setHeader(key: string, value: string) {
+                headers[key] = value;
+            },
+            json() {},
+            end() {},
+        };
+
+        let nextCalled = false;
+        let finished: Promise<unknown> | unknown;
+        await middleware(mockReq, mockRes, () => {
+            nextCalled = true;
+            assert.equal(mockReq.x402.verified, true);
+            assert.equal(mockReq.x402.settled, false);
+            finished = mockRes.status(200).json({ ok: true });
+        });
+        await finished;
+
+        assert.equal(nextCalled, true);
+        assert.ok(headers["PAYMENT-RESPONSE"]);
+        assert.equal(headers["X-Transaction-Hash"], "0xTxHashSettled123456789");
+
+        // Verify context on request
+        assert.ok(mockReq.x402);
+        assert.equal(mockReq.x402.verified, true);
+        assert.equal(mockReq.x402.settled, true);
+        assert.equal(mockReq.x402.payer, "0xBuyerWalletAddress111111111111111111111111");
+        assert.equal(mockReq.x402.txHash, "0xTxHashSettled123456789");
+
+        // Verify facilitator calls
+        assert.equal(fetchCalls.length, 2);
+        assert.equal(fetchCalls[0].url, "https://mock-facilitator.internal/verify");
+        assert.equal(fetchCalls[1].url, "https://mock-facilitator.internal/settle");
+        for (const { body } of fetchCalls) {
+            assert.deepEqual(Object.keys(body).sort(), ["paymentPayload", "paymentRequirements", "x402Version"]);
+            assert.equal(body.x402Version, 2);
+            assert.deepEqual(body.paymentPayload, fakePayload);
+            assert.deepEqual(body.paymentRequirements, fakePayload.accepted);
+        }
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
