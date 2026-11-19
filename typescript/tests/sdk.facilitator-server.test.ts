@@ -137,3 +137,40 @@ test("createX402Middleware returns 402 with challenge when no payment signature 
     assert.equal(jsonBody.x402Version, 2);
     assert.equal(jsonBody.accepts[0].amount, "10100");
 });
+
+test("createX402Middleware rejects malformed payment signature with 400", async () => {
+    const middleware = createX402Middleware({
+        payTo: "0x3333333333333333333333333333333333333333",
+        pricing: { amountUsd: 0.01 },
+    });
+
+    let statusCode = 0;
+    let jsonBody: any = null;
+
+    const mockReq = {
+        headers: {
+            "payment-signature": "not-valid-base64-or-json!@#$",
+        },
+        url: "/api/data",
+    };
+    const mockRes = {
+        status(code: number) {
+            statusCode = code;
+            return this;
+        },
+        setHeader() {},
+        json(data: any) {
+            jsonBody = data;
+        },
+        end() {},
+    };
+
+    let nextCalled = false;
+    await middleware(mockReq, mockRes, () => {
+        nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(statusCode, 400);
+    assert.equal(jsonBody.error.code, "invalid_payment_signature");
+});
