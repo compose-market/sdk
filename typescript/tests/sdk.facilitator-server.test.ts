@@ -94,3 +94,46 @@ test("buildPaymentRequired handles metered line items and attaches metering exte
     assert.equal((requirement.extra?.metering as any).subject, "custom-job-compute");
     assert.equal((requirement.extra?.metering as any).lineItems.length, 2);
 });
+
+test("createX402Middleware returns 402 with challenge when no payment signature is present", async () => {
+    const middleware = createX402Middleware({
+        payTo: "0x3333333333333333333333333333333333333333",
+        pricing: { amountUsd: 0.01 }, // $0.01 -> 10,000 units + 100 units fee = 10,100
+        network: "eip155:8453",
+        asset: "USDC",
+        resource: "/api/data",
+    });
+
+    let statusCode = 0;
+    const headers: Record<string, string> = {};
+    let jsonBody: any = null;
+
+    const mockReq = {
+        headers: {},
+        url: "/api/data",
+    };
+    const mockRes = {
+        status(code: number) {
+            statusCode = code;
+            return this;
+        },
+        setHeader(key: string, value: string) {
+            headers[key] = value;
+        },
+        json(data: any) {
+            jsonBody = data;
+        },
+        end() {},
+    };
+
+    let nextCalled = false;
+    await middleware(mockReq, mockRes, () => {
+        nextCalled = true;
+    });
+
+    assert.equal(nextCalled, false);
+    assert.equal(statusCode, 402);
+    assert.ok(headers["PAYMENT-REQUIRED"]);
+    assert.equal(jsonBody.x402Version, 2);
+    assert.equal(jsonBody.accepts[0].amount, "10100");
+});
