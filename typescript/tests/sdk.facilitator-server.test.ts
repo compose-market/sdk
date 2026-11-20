@@ -278,3 +278,95 @@ test("createX402Middleware verifies, settles, attaches context, and calls next()
         globalThis.fetch = originalFetch;
     }
 });
+
+test("withX402 wraps standard Request -> Response handler with post-handler settlement and skips settle on 5xx", async () => {
+    const originalFetch = globalThis.fetch;
+    const fetchCalls: Array<{ url: string; body: any }> = [];
+
+    globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        fetchCalls.push({ url, body: JSON.parse(String(init?.body)) });
+        if (url.endsWith("/verify")) {
+            return new Response(JSON.stringify({ isValid: true, payer: "0xBuyer1" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        if (url.endsWith("/settle")) {
+            return new Response(JSON.stringify({ success: true, payer: "0xBuyer1", transaction: "0xTxDone" }), { status: 200, headers: { "Content-Type": "application/json" } });
+        }
+        return new Response("Not found", { status: 404 });
+    };
+
+    try {
+        const handler = withX402(
+            async (req, ctx) => {
+                if (new URL(req.url).searchParams.get("fail") === "1") {
+                    return new Response(JSON.stringify({ error: "boom" }), { status: 500 });
+                }
+                return new Response(JSON.stringify({ message: "Hello paid user!", payer: ctx?.x402?.payer }), {
+                    status: 200,
+                    headers: { "Content-Type": "application/json" },
+                });
+            },
+            {
+                payTo: "0xSellerWalletAddress333333333333333333333333",
+                pricing: { amountUsd: 0.10 },
+                network: "eip155:8453",
+                asset: "USDC",
+                facilitatorUrl: "https://mock-facilitator.internal",
+            },
+        );
+
+        // 1. Unauthenticated request -> Expect 402
+        const unauthReq = new Request("https://myserver.com/api/greeting");
+        const res402 = await handler(unauthReq);
+        assert.equal(res402.status, 402);
+        assert.ok(res402.headers.get("PAYMENT-REQUIRED"));
+
+        // 2. Paid request with valid payment-signature -> Expect 200 with PAYMENT-RESPONSE
+        const fakePayload: PaymentPayload = {
+            x402Version: 2,
+            accepted: {
+                scheme: "exact",
+                network: "eip155:8453",
+                amount: "101000",
+                asset: "USDC",
+                payTo: "0xSellerWalletAddress333333333333333333333333",
+                maxTimeoutSeconds: 300,
+            },
+            payload: { signature: "0xSig123" },
+        };
+
+        // 3. Failing handler (>= 400) must NOT trigger /settle
+        const failRes = await handler(new Request("https://myserver.com/api/greeting?fail=1", {
+            headers: { "payment-signature": base64UrlEncode(JSON.stringify(fakePayload)) },
+        }));
+        assert.equal(failRes.status, 500);
+        assert.equal(fetchCalls.filter((c) => c.url.endsWith("/settle")).length, 0);
+        fetchCalls.length = 0;
+
+        const paidReq = new Request("https://myserver.com/api/greeting", {
+            headers: {
+                "payment-signature": base64UrlEncode(JSON.stringify(fakePayload)),
+            },
+        });
+        const res200 = await handler(paidReq);
+        assert.equal(res200.status, 200);
+        assert.ok(res200.headers.get("PAYMENT-RESPONSE"));
+        assert.equal(res200.headers.get("X-Transaction-Hash"), "0xTxDone");
+
+        const body = await res200.json();
+        assert.equal(body.message, "Hello paid user!");
+        assert.equal(body.payer, "0xBuyer1");
+        assert.deepEqual(fetchCalls.map(({ url }) => url), [
+            "https://mock-facilitator.internal/verify",
+            "https://mock-facilitator.internal/settle",
+        ]);
+        for (const { body: requestBody } of fetchCalls) {
+            assert.deepEqual(Object.keys(requestBody).sort(), ["paymentPayload", "paymentRequirements", "x402Version"]);
+            assert.equal(requestBody.x402Version, 2);
+            assert.deepEqual(requestBody.paymentPayload, fakePayload);
+            assert.deepEqual(requestBody.paymentRequirements, fakePayload.accepted);
+        }
+    } finally {
+        globalThis.fetch = originalFetch;
+    }
+});
