@@ -81,22 +81,26 @@ test("sdk.agent.stream yields ordered activity/model events and preserves final 
                 "content-type": "text/event-stream",
                 "x-request-id": "req_agent_1",
             });
-            res.write(`data: ${JSON.stringify({ type: "thinking_start", message: "Planning approach..." })}\n\n`);
-            res.write(`data: ${JSON.stringify({ type: "tool_start", toolName: "web_search", content: "query: cats" })}\n\n`);
-            res.write(`data: ${JSON.stringify({ type: "tool_end", toolName: "web_search", message: "3 results" })}\n\n`);
-            res.write(`data: ${JSON.stringify({ type: "reasoning_delta", delta: "Need to summarize search results." })}\n\n`);
-            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: "Here are" } }] })}\n\n`);
-            res.write(`data: ${JSON.stringify({ choices: [{ delta: { content: " the results." } }] })}\n\n`);
-            res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.thinking", id: "thinking:run_1", ts: 1, kind: "thinking", status: "running", runId: "run_1", rootId: "run_1", spanId: "thinking:run_1" })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.tool", id: "tool:call_search", ts: 2, kind: "tool", status: "running", runId: "run_1", rootId: "run_1", spanId: "tool:call_search", name: "web_search", target: { kind: "tool", id: "call_search", name: "web_search", target: "web_search", summary: "query: cats" }, payload: { toolCallId: "call_search", input: { query: "cats" } } })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.tool", id: "tool:call_search", ts: 3, kind: "tool", status: "completed", runId: "run_1", rootId: "run_1", spanId: "tool:call_search", name: "web_search", target: { kind: "tool", id: "call_search", name: "web_search", target: "web_search", summary: "query: cats" }, payload: { toolCallId: "call_search", output: ["r1", "r2", "r3"], message: "3 results" } })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "model", type: "model.reasoning.delta", id: "reasoning:call-1", ts: 4, delta: "Need to summarize search results." })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "model", type: "model.text.delta", id: "text:call-1", ts: 5, delta: "Here are" })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "model", type: "model.text.delta", id: "text:call-1", ts: 6, delta: " the results." })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.run", id: "run:run_1", ts: 7, kind: "run", status: "completed", runId: "run_1", rootId: "run_1", spanId: "run:run_1", payload: { agent: { name: "Test Agent" }, usage: { input_tokens: 10, output_tokens: 20, total_tokens: 30 } } })}\n\n`);
             res.write(`event: receipt\ndata: ${JSON.stringify(runtimeReceipt("111"))}\n\n`);
             res.end();
         },
-        async (baseUrl) => {
+        async (runtimeUrl) => {
             const sdk = new ComposeSDK({
-                baseUrl,
+                runtimeUrl,
                 userAddress: WALLET,
                 network: "eip155:43114",
                 key: "compose-jwt-abc",
+            });
+            const emittedReceipts: Array<{ finalAmountWei: string; source: string }> = [];
+            sdk.events.on("receipt", (event) => {
+                emittedReceipts.push({ finalAmountWei: event.receipt.finalAmountWei, source: event.source });
             });
             const stream = sdk.agent.stream({
                 agentWallet: "0xagent",
@@ -123,6 +127,7 @@ test("sdk.agent.stream yields ordered activity/model events and preserves final 
             assert.equal(projection.toolCalls[0]?.toolName, "web_search");
             assert.equal(next.value.receipt?.userAddress, WALLET);
             assert.equal(next.value.receipt?.finalAmountWei, "111");
+            assert.deepEqual(emittedReceipts, [{ finalAmountWei: "111", source: "stream" }]);
         },
     );
 });
