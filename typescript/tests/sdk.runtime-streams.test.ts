@@ -306,6 +306,44 @@ test("sdk.agent.stream reduces proposal and child-agent frames into one tree", a
     );
 });
 
+test("sdk.workflow.stream yields workflow step and result events", async () => {
+    await withRuntimeSSEServer(
+        (_req, res) => {
+            res.writeHead(200, { "content-type": "text/event-stream", "x-request-id": "req_workflow_1" });
+            res.write(`event: start\ndata: ${JSON.stringify({ message: "Starting" })}\n\n`);
+            res.write(`event: step\ndata: ${JSON.stringify({ stepName: "collect", message: "Collecting" })}\n\n`);
+            res.write(`event: result\ndata: ${JSON.stringify({ output: "workflow result" })}\n\n`);
+            res.write(`data: [DONE]\n\n`);
+            res.write(`event: receipt\ndata: ${JSON.stringify(runtimeReceipt("222"))}\n\n`);
+            res.end();
+        },
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({ runtimeUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
+            const stream = sdk.workflow.stream({
+                workflowWallet: "0xworkflow",
+                message: "run",
+                threadId: "t1",
+                userAddress: WALLET,
+            });
+
+            const events: WorkflowEvent[] = [];
+            let projection = createRunProjection();
+            let next = await stream.next();
+            while (!next.done) {
+                events.push(next.value);
+                projection = reduceRunProjection(projection, next.value);
+                next = await stream.next();
+            }
+            assert.ok(events.some((event) => event.domain === "activity" && event.kind === "run"));
+            assert.ok(events.some((event) => event.domain === "activity" && event.kind === "message" && event.delta === "workflow result"));
+
+            assert.equal(projection.text, "workflow result");
+            assert.equal(next.value.receipt?.userAddress, WALLET);
+            assert.equal(next.value.receipt?.finalAmountWei, "222");
+        },
+    );
+});
+
 test("sdk.workflow.stream yields workflow action/tool/result events", async () => {
     await withRuntimeSSEServer(
         (_req, res) => {
