@@ -191,12 +191,13 @@ test("sdk.agent.stream forwards structured MSM controls to the runtime body", as
             assert.equal(body.proof, false);
             assert.deepEqual(body.constraints, { requirePlan: true, requireIsolation: true });
             res.writeHead(200, { "content-type": "text/event-stream" });
-            res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.run", id: "run:t1", ts: 1, kind: "run", status: "completed", runId: "t1", rootId: "t1", spanId: "run:t1", payload: { agent: { name: "Test Agent" } } })}\n\n`);
+            res.write("data: [DONE]\n\n");
             res.end();
         },
-        async (baseUrl) => {
+        async (runtimeUrl) => {
             const sdk = new ComposeSDK({
-                baseUrl,
+                runtimeUrl,
                 userAddress: WALLET,
                 network: "eip155:43114",
                 key: "compose-jwt-abc",
