@@ -228,34 +228,53 @@ test("sdk.agent.stream reduces proposal and child-agent frames into one tree", a
         (_req, res) => {
             res.writeHead(200, { "content-type": "text/event-stream" });
             res.write(`data: ${JSON.stringify({
-                type: "plan.proposed",
-                proposalId: "prop_1",
-                version: 1,
-                state: "awaiting_approval",
+                domain: "activity",
+                type: "activity.plan",
+                id: "plan:prop_1",
+                ts: 1,
+                kind: "plan",
+                status: "pending",
                 runId: "run_parent",
-                rootRunId: "root_1",
-                markdown: "# Plan",
+                rootId: "root_1",
+                spanId: "plan:prop_1",
+                payload: { proposalId: "prop_1", version: 1, state: "awaiting_approval", markdown: "# Plan" },
             })}\n\n`);
             res.write(`data: ${JSON.stringify({
-                type: "swarm_child_start",
-                parentRunId: "run_parent",
-                rootRunId: "root_1",
-                runKey: "child_1",
-                agentWallet: "0xchild",
-                runKeyChain: ["run_parent", "child_1"],
+                domain: "activity",
+                type: "activity.child",
+                id: "agent:child_1",
+                ts: 2,
+                kind: "agent",
+                status: "running",
+                runId: "run_parent",
+                rootId: "root_1",
+                parentId: "run:run_parent",
+                spanId: "agent:child_1",
+                path: ["run_parent", "child_1"],
             })}\n\n`);
             res.write(`data: ${JSON.stringify({
-                type: "swarm_child_delta",
-                parentRunId: "run_parent",
-                runKey: "child_1",
+                domain: "model",
+                type: "model.text.delta",
+                id: "text:call-1@child_1",
+                ts: 3,
                 delta: "child response",
-                runKeyChain: ["run_parent", "child_1"],
             })}\n\n`);
-            res.write(`data: ${JSON.stringify({ type: "done" })}\n\n`);
+            res.write(`data: ${JSON.stringify({
+                domain: "activity",
+                type: "activity.run",
+                id: "run:run_parent",
+                ts: 4,
+                kind: "run",
+                status: "completed",
+                runId: "run_parent",
+                rootId: "root_1",
+                spanId: "run:run_parent",
+            })}\n\n`);
+            res.write("data: [DONE]\n\n");
             res.end();
         },
-        async (baseUrl) => {
-            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({ runtimeUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
             const stream = sdk.agent.stream({
                 agentWallet: "0xagent",
                 message: "plan",
@@ -265,17 +284,24 @@ test("sdk.agent.stream reduces proposal and child-agent frames into one tree", a
             });
 
             let state = createActivityState();
+            const events: RunEvent[] = [];
             for await (const event of stream) {
+                events.push(event);
                 if (event.domain === "activity") state = reduceActivityState(state, event);
             }
 
             const approval = Object.values(state.nodes).find((node) => node.kind === "plan");
             const child = Object.values(state.nodes).find((node) => node.kind === "agent" && node.id.includes("child_1"));
-            const childText = Object.values(state.nodes).find((node) => node.kind === "message" && node.parentId === child?.id);
 
             assert.equal(approval?.payload?.proposalId, "prop_1");
             assert.ok(child);
-            assert.equal(childText?.text, "child response");
+            assert.equal(child?.parentId, "run:run_parent");
+            // Child text streams as re-identified model events, separate from
+            // the activity tree.
+            const childText = events.find(
+                (event): event is ModelEvent => event.domain === "model" && event.type === "model.text.delta" && event.id.endsWith("@child_1"),
+            );
+            assert.equal(childText?.delta, "child response");
         },
     );
 });
