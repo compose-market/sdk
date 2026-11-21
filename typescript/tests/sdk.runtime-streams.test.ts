@@ -413,8 +413,8 @@ test("sdk.workflow.stream preserves real nested model asset events", async () =>
             res.write(`data: [DONE]\n\n`);
             res.end();
         },
-        async (baseUrl) => {
-            const sdk = new ComposeSDK({ baseUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({ runtimeUrl, userAddress: WALLET, network: "eip155:43114", key: "compose-jwt-abc" });
             const stream = sdk.workflow.stream({
                 workflowWallet: "0xworkflow",
                 message: "run",
