@@ -514,3 +514,92 @@ test("sdk.agent.runState returns the thread plan state machine", async () => {
         },
     );
 });
+
+test("sdk.agent.watch decodes raw runtime connector_request frames into activity.connector with actions and reason", async () => {
+    await withRuntimeSSEServer(
+        (req, res) => {
+            if (req.method === "POST" && req.url === "/agent/0xagent/runs/run-10/connector") {
+                res.writeHead(200, { "content-type": "application/json" });
+                res.end(JSON.stringify({
+                    ok: true,
+                    request: {
+                        requestId: "req_10",
+                        runId: "run-10",
+                        rootRunId: "run-10",
+                        threadId: "t10",
+                        agentWallet: "0xagent",
+                        userAddress: WALLET,
+                        kind: "account",
+                        slug: "gmail",
+                        name: "Gmail",
+                        actions: ["GMAIL_FETCH_EMAILS"],
+                        reason: "Check inbox",
+                        state: "granted",
+                        requestedAt: 10,
+                        updatedAt: 11,
+                        decidedAt: 11,
+                    },
+                }));
+                return;
+            }
+            assert.equal(req.method, "GET");
+            assert.equal(req.url, "/agent/0xagent/runs/run-10/events?threadId=t10");
+            res.writeHead(200, { "content-type": "text/event-stream" });
+            res.write(`data: ${JSON.stringify({
+                type: "connector_request",
+                timestamp: 10,
+                data: {
+                    requestId: "req_10",
+                    runId: "run-10",
+                    rootRunId: "run-10",
+                    threadId: "t10",
+                    agentWallet: "0xagent",
+                    userAddress: WALLET,
+                    kind: "account",
+                    slug: "gmail",
+                    name: "Gmail",
+                    actions: ["GMAIL_FETCH_EMAILS"],
+                    reason: "Check inbox",
+                    state: "requested",
+                },
+            })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.run", id: "run:run-10", ts: 12, kind: "run", status: "completed", runId: "run-10", rootId: "run-10", spanId: "run:run-10" })}\n\n`);
+            res.end("data: [DONE]\n\n");
+        },
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({
+                runtimeUrl,
+                userAddress: WALLET,
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
+            });
+            const stream = sdk.agent.watch({
+                agentWallet: "0xagent",
+                runId: "run-10",
+                threadId: "t10",
+            });
+            const events: RunEvent[] = [];
+            for await (const event of stream) {
+                events.push(event);
+            }
+            const connector = events.find((e) => e.domain === "activity" && e.type === "activity.connector");
+            assert.ok(connector && connector.domain === "activity");
+            assert.equal(connector.status, "pending");
+            assert.equal(connector.payload?.requestId, "req_10");
+            assert.equal(connector.payload?.kind, "account");
+            assert.equal(connector.payload?.slug, "gmail");
+            assert.deepEqual(connector.payload?.actions, ["GMAIL_FETCH_EMAILS"]);
+            assert.equal(connector.payload?.reason, "Check inbox");
+
+            const decision = await sdk.agent.decideConnector({
+                agentWallet: "0xagent",
+                runId: "run-10",
+                threadId: "t10",
+                requestId: "req_10",
+                decision: "grant",
+            });
+            assert.equal(decision.ok, true);
+            assert.equal(decision.request.state, "granted");
+        },
+    );
+});
