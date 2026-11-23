@@ -478,3 +478,39 @@ test("sdk.agent.watch replays the plan lifecycle and closes on the terminal run 
         },
     );
 });
+
+test("sdk.agent.runState returns the thread plan state machine", async () => {
+    await withRuntimeSSEServer(
+        (req, res) => {
+            assert.equal(req.method, "GET");
+            assert.equal(req.url, "/agent/0xagent/runs/run-9/state?threadId=t9");
+            res.writeHead(200, { "content-type": "application/json" });
+            res.end(JSON.stringify({
+                runId: "run-9",
+                threadId: "t9",
+                agentWallet: "0xagent",
+                status: "awaiting_approval",
+                startedAt: 1,
+                updatedAt: 2,
+                plan: { proposalId: "prop_9", state: "awaiting_approval" },
+                connectorRequests: [{ requestId: "req_9", state: "requested" }],
+            }));
+        },
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({
+                runtimeUrl,
+                userAddress: WALLET,
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
+            });
+            const state = await sdk.agent.runState({
+                agentWallet: "0xagent",
+                runId: "run-9",
+                threadId: "t9",
+            });
+            assert.equal(state.status, "awaiting_approval");
+            assert.equal(state.plan?.proposalId, "prop_9");
+            assert.equal(state.connectorRequests?.[0]?.requestId, "req_9");
+        },
+    );
+});
