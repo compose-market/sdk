@@ -435,3 +435,46 @@ test("sdk.workflow.stream preserves real nested model asset events", async () =>
         },
     );
 });
+
+test("sdk.agent.watch replays the plan lifecycle and closes on the terminal run event", async () => {
+    await withRuntimeSSEServer(
+        (req, res) => {
+            assert.equal(req.method, "GET");
+            assert.equal(req.url, "/agent/0xagent/runs/run-9/events?threadId=t9");
+            res.writeHead(200, { "content-type": "text/event-stream" });
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.plan", id: "plan:prop_9", ts: 1, kind: "plan", status: "pending", runId: "run-9", rootId: "run-9", spanId: "plan:prop_9", payload: { proposalId: "prop_9", version: 1, state: "awaiting_approval", requestedBy: "0xagent", updatedAt: 1 } })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.connector", id: "connector:req_9", ts: 1, kind: "connector", status: "pending", runId: "run-9", rootId: "run-9", spanId: "connector:req_9", payload: { requestId: "req_9", slug: "jettyd", decision: "requested" } })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.child", id: "agent:child_9", ts: 1, kind: "agent", status: "running", runId: "run-9", rootId: "run-9", parentId: "run:run-9", spanId: "agent:child_9" })}\n\n`);
+            res.write(`data: ${JSON.stringify({ domain: "activity", type: "activity.run", id: "run:run-9", ts: 2, kind: "run", status: "completed", runId: "run-9", rootId: "run-9", spanId: "run:run-9" })}\n\n`);
+            res.end("data: [DONE]\n\n");
+        },
+        async (runtimeUrl) => {
+            const sdk = new ComposeSDK({
+                runtimeUrl,
+                userAddress: WALLET,
+                network: "eip155:43114",
+                key: "compose-jwt-abc",
+            });
+            const stream = sdk.agent.watch({
+                agentWallet: "0xagent",
+                runId: "run-9",
+                threadId: "t9",
+            });
+            const events: RunEvent[] = [];
+            let state = createActivityState();
+            let next = await stream.next();
+            while (!next.done) {
+                events.push(next.value);
+                state = reduceActivityState(state, next.value);
+                next = await stream.next();
+            }
+
+            assert.ok(events.some((event) => event.domain === "activity" && event.type === "activity.plan" && event.payload?.proposalId === "prop_9"));
+            assert.ok(events.some((event) => event.domain === "activity" && event.type === "activity.connector" && event.payload?.requestId === "req_9"));
+            assert.ok(events.some((event) => event.domain === "activity" && event.type === "activity.child"));
+            const child = Object.values(state.nodes).find((node) => node.kind === "agent" && node.id.includes("child_9"));
+            assert.equal(child?.parentId, "run:run-9");
+            assert.equal(next.value.receipt, undefined);
+        },
+    );
+});
