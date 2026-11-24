@@ -603,3 +603,98 @@ test("sdk.agent.watch decodes raw runtime connector_request frames into activity
         },
     );
 });
+
+test("sdk.connectors routes public catalogs to connectorsUrl without /connectors prefix and user/execution broker to runtimeUrl", async () => {
+    const connectorHits: string[] = [];
+    const runtimeHits: string[] = [];
+
+    await withRuntimeSSEServer(
+        (req, res) => {
+            connectorHits.push(`${req.method} ${req.url}`);
+            res.writeHead(200, { "content-type": "application/json" });
+            if (req.url?.startsWith("/?")) {
+                res.end(JSON.stringify({
+                    service: "connectors",
+                    ok: true,
+                    timestamp: "2026-11-11T00:00:00Z",
+                    meta: { mcps: 1, accounts: 1, onchain: 1 },
+                    mcps: { total: 1, count: 1, offset: 0, limit: 5, servers: [] },
+                    accounts: { total: 1, count: 1, toolkits: [{ slug: "gmail", name: "Gmail" }] },
+                    onchain: { total: 1, count: 1, connectors: [] },
+                }));
+                return;
+            }
+            if (req.url?.startsWith("/mcps")) {
+                res.end(JSON.stringify({ total: 1, offset: 0, limit: 10, servers: [] }));
+                return;
+            }
+            if (req.url?.startsWith("/accounts/toolkits")) {
+                res.end(JSON.stringify({ toolkits: [{ slug: "gmail", name: "Gmail" }] }));
+                return;
+            }
+            if (req.url === "/onchain") {
+                res.end(JSON.stringify({ connectors: [] }));
+                return;
+            }
+            res.end(JSON.stringify({ ok: true }));
+        },
+        async (connectorsUrl) => {
+            await withRuntimeSSEServer(
+                (req, res) => {
+                    runtimeHits.push(`${req.method} ${req.url}`);
+                    res.writeHead(200, { "content-type": "application/json" });
+                    if (req.url?.startsWith("/connectors/status")) {
+                        res.end(JSON.stringify({ userAddress: WALLET, accounts: [], gated: [], updatedAt: 1 }));
+                        return;
+                    }
+                    if (req.url?.startsWith("/connectors/accounts")) {
+                        res.end(JSON.stringify({ connections: [{ toolkit: "gmail", status: "ACTIVE", connectedAccountId: "ca_1", granted: true }] }));
+                        return;
+                    }
+                    if (req.url?.startsWith("/connectors/gated")) {
+                        res.end(JSON.stringify({ connectors: [], total: 0 }));
+                        return;
+                    }
+                    if (req.url === "/connectors/mcps/github/execute/search_repos") {
+                        res.end(JSON.stringify({ ok: true, result: { items: [] } }));
+                        return;
+                    }
+                    res.end(JSON.stringify({ ok: true }));
+                },
+                async (runtimeUrl) => {
+                    const sdk = new ComposeSDK({
+                        connectorsUrl,
+                        runtimeUrl,
+                        userAddress: WALLET,
+                        network: "eip155:43114",
+                        key: "compose-jwt-abc",
+                    });
+
+                    const catalog = await sdk.connectors.all({ limit: 5 });
+                    assert.equal(catalog.service, "connectors");
+                    await sdk.connectors.mcps.list({ limit: 10 });
+                    await sdk.connectors.accounts.toolkits.list();
+                    await sdk.connectors.onchain.list();
+
+                    await sdk.connectors.status();
+                    await sdk.connectors.accounts.list();
+                    await sdk.connectors.gated.list();
+                    await sdk.connectors.mcps.execute("github", "search_repos", { args: { q: "compose" } });
+
+                    assert.deepEqual(connectorHits, [
+                        "GET /?limit=5",
+                        "GET /mcps?limit=10",
+                        "GET /accounts/toolkits",
+                        "GET /onchain",
+                    ]);
+                    assert.deepEqual(runtimeHits, [
+                        `GET /connectors/status?userAddress=${WALLET}`,
+                        `GET /connectors/accounts?userAddress=${WALLET}`,
+                        `GET /connectors/gated?userAddress=${WALLET}`,
+                        "POST /connectors/mcps/github/execute/search_repos",
+                    ]);
+                },
+            );
+        },
+    );
+});
