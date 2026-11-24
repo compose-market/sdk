@@ -251,6 +251,27 @@ test("ComposeSDK constructor accepts SVM addresses and Solana networks", () => {
     });
 });
 
+test("ComposeSDK constructor accepts NEAR addresses and NEAR networks", () => {
+    const namedSdk = new ComposeSDK({
+        userAddress: "alice.near",
+        network: "near:mainnet",
+    });
+    assert.deepEqual(namedSdk.wallets.current(), {
+        address: "alice.near",
+        network: "near:mainnet",
+    });
+
+    const implicitAddress = "3e2210e1184b45b64c8a434c0a7e7b23cc04ea7eb7a6c3c32520d03d4afcb8af";
+    const implicitSdk = new ComposeSDK({
+        userAddress: implicitAddress,
+        network: "near:testnet",
+    });
+    assert.deepEqual(implicitSdk.wallets.current(), {
+        address: implicitAddress,
+        network: "near:testnet",
+    });
+});
+
 
 test("ComposeSDK throws BadRequestError when a billable call is attempted with no wallet context", async () => {
     const sdk = new ComposeSDK({ baseUrl: "http://127.0.0.1:1" });
