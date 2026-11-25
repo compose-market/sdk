@@ -171,14 +171,17 @@ When a Compose Key is present, feedback is submitted as `compose_key` verified. 
 - `sdk.local.synapse.session({ agentWallet, deviceId, sessionKeyAddress, sessionKeyExpiresAt, depositAmount? })` — provision a Synapse session-key control-plane session.
 - `sdk.local.filecoin.session({ agentWallet, deviceId, sessionKeyAddress, sessionKeyExpiresAt, fileSizeBytes, copies? })` — provision Filecoin Pin storage context for local learning data.
 
-### Permissions, Accounts, And Channels
+### Permissions, Connectors, And Channels
 
 - `sdk.permissions.list({ agentWallet })` / `.grant({ agentWallet, consentType, ... })` / `.revoke({ agentWallet, consentType })` — browser permission grants scoped per user and agent.
-- `sdk.accounts.connect({ agentWallet, toolkit })`, `.list({ agentWallet })`, `.status({ agentWallet, toolkit, connectedAccountId })`, `.disconnect({ agentWallet, toolkit, connectedAccountId })` — explicit Composio connected-account lifecycle.
-- `sdk.accounts.execute({ agentWallet, toolkit, connectedAccountId, action, params?, text? })` — execute a connected toolkit action through the API with an explicit connected account.
-- `sdk.accounts.toolkits.list({ search?, limit? })` / `.actions(toolkit, { limit? })` — discover available Composio toolkits and actions.
+- `sdk.connectors.all({ q?, search?, limit? })` / `.catalog(...)` — unified public catalog across MCPs, Accounts, and Onchain connectors from `https://connectors.compose.market/`.
+- `sdk.connectors.mcps.list(...)`, `.search({ q, limit? })`, `.categories()`, `.tags()`, `.meta()`, `.get(slug)`, `.actions(slug)`, `.spawn(slug)` — public MCP catalog from `https://connectors.compose.market/mcps`, plus `.execute(slug, tool, body)` / `.inspect(slug, body)` through `runtimeUrl`.
+- `sdk.connectors.accounts.catalog({ search?, limit? })` and `sdk.connectors.accounts.toolkits.list({ search?, limit? })` / `.actions(toolkit, { limit? })` — public Composio toolkits and actions from `https://connectors.compose.market/accounts`.
+- `sdk.connectors.accounts.connect({ toolkit })`, `.list({ toolkit? })`, `.status({ toolkit, connectedAccountId })`, `.grant({ toolkit })`, `.revoke({ toolkit })`, `.execute({ toolkit, connectedAccountId?, action, params?, text? })`, `.disconnect({ toolkit, connectedAccountId })` — universal per-user Composio connected-account lifecycle and execution through `runtimeUrl` (`/connectors/accounts*`).
+- `sdk.connectors.onchain.list()`, `.get(slug)`, `.action(slug, tool)` — public GOAT onchain catalog from `https://connectors.compose.market/onchain`, plus `.execute(slug, tool, body)` through `runtimeUrl`.
+- `sdk.connectors.gated.list()`, `.connect({ slug, vars })`, `.grant({ slug })`, `.revoke({ slug })`, `.disconnect({ slug })`, and `sdk.connectors.status()` — universal per-user API-key connector vault and unified user connector status through `runtimeUrl` (`/connectors/gated*` and `/connectors/status`).
 - `sdk.channels.link(channel, { agentWallet, agentName?, mode?, privacy? })`, `.status(channel, { agentWallet })`, `.disconnect(channel, { agentWallet })` — create and manage native Telegram, WhatsApp, Slack, and Discord channel bindings through the channels service.
-- Configure `channelsUrl` when using a non-production channels service. `baseUrl` remains the API URL for permissions and accounts; `channelsUrl` defaults to `https://services.compose.market`.
+- Configure `connectorsUrl` (default `https://connectors.compose.market`), `runtimeUrl` (default `https://runtime.compose.market`), `channelsUrl` (default `https://services.compose.market`), and `baseUrl` (default `https://api.compose.market`) when targeting non-production services.
 - Discord supports `mode: "user" | "guild"` and optional guild `privacy: "public" | "private"`. Slack supports DM and workspace/thread bindings through the Slack app. Session renewal links sent by channels are global web-app links, not agent- or channel-scoped payment links.
 
 ### Dispenser And Settlement
@@ -234,6 +237,25 @@ The SDK surfaces every SSE event the Compose gateway emits:
 - **`receipt`** — terminal settlement receipt with tx hash, line items, platform fee.
 - **`compose.error`** — structured stream errors when the upstream fails mid-flight.
 - **`compose.video.status`** — video job progress updates on `videos.stream(id)`.
+
+### Agent and workflow domain events
+
+`sdk.agent.stream`, `sdk.agent.watch`, and `sdk.workflow.stream` yield the
+typed domain protocol decoded by `@compose-market/core`:
+
+- `ActivityEvent` — `activity.run` (terminals carry `payload.usage` once), `activity.thinking`, `activity.tool`, `activity.selection`, `activity.plan`, `activity.connector`, `activity.child`, `activity.conclave`, `activity.message`, `activity.error`
+- `ModelEvent` — `model.start`, `model.text.delta|done`, `model.reasoning.delta|done`, `model.tool.delta|done`, `model.asset`, `model.status`, `model.done`, `model.error`
+
+Child-agent model events are forwarded live with re-identified ids
+(`${id}@${runKey}`). Render from `event.target` (`EventDisplay`); it is the
+server-owned human-readable projection. The Rust crates (`packages/sdk/rust`)
+decode the same contract; parity is enforced by literal duplicated-frame tests
+in `rust/sdk/tests/parity.rs`.
+
+The deprecated `./msm` subpath export was removed. `./tools` and `./commands`
+are unchanged. Wire types now live once in `@compose-market/core/types`; the
+SDK re-exports them (session/alert/x402 types are re-exported with the SDK's
+`NetworkId` refinement).
 
 ## Retries, timeouts, AbortSignal
 
