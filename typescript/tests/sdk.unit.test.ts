@@ -272,6 +272,46 @@ test("ComposeSDK constructor accepts NEAR addresses and NEAR networks", () => {
     });
 });
 
+test("wallets.attach retains an attached x402 signer for challenge retries", async () => {
+    let calls = 0;
+    let signerCalls = 0;
+    const sdk = new ComposeSDK({
+        baseUrl: "https://api.compose.market",
+        fetch: async (_input, init) => {
+            calls += 1;
+            if (calls === 1) {
+                return Response.json({
+                    x402Version: 2,
+                    resource: { url: "https://api.compose.market/paid" },
+                    accepts: [{
+                        scheme: "exact",
+                        network: "eip155:43113",
+                        amount: "1",
+                        asset: "0x1111111111111111111111111111111111111111",
+                        payTo: "0x2222222222222222222222222222222222222222",
+                        maxTimeoutSeconds: 300,
+                    }],
+                }, { status: 402 });
+            }
+            assert.equal(new Headers(init?.headers).get("PAYMENT-SIGNATURE"), "signed-payload");
+            return Response.json({ ok: true });
+        },
+    });
+    sdk.wallets.attach({
+        address: "0xabcdef0123456789abcdef0123456789abcdef01",
+        network: "eip155:43113",
+        signer: async () => {
+            signerCalls += 1;
+            return "signed-payload";
+        },
+    });
+
+    const response = await sdk.fetch("/paid", { paymentMode: "x402" });
+    assert.equal(response.status, 200);
+    assert.equal(signerCalls, 1);
+    assert.equal(calls, 2);
+});
+
 
 test("ComposeSDK throws BadRequestError when a billable call is attempted with no wallet context", async () => {
     const sdk = new ComposeSDK({ baseUrl: "http://127.0.0.1:1" });
